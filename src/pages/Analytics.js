@@ -2,6 +2,7 @@ import { useMemo, useState, useEffect } from "react";
 import { useTx } from "../context/TransactionsContext";
 import { useLang } from "../context/LanguageContext";
 import { catInfo, money, monthLabel } from "../categories";
+import CatBadge from "../components/CatBadge";
 import {
   ResponsiveContainer,
   BarChart,
@@ -120,7 +121,7 @@ function Analytics() {
   if (!transactions.length) {
     return (
       <div className="page">
-        <h1>📈 {t("analyticsTitle")}</h1>
+        <h1>{t("analyticsTitle")}</h1>
         <p className="muted">{t("noData")}</p>
       </div>
     );
@@ -129,10 +130,10 @@ function Analytics() {
   return (
     <div className="page">
       <div className="page-head">
-        <h1>📈 {t("analyticsTitle")}</h1>
-        <div className="segmented">
+        <h1>{t("analyticsTitle")}</h1>
+        <div className="segmented" role="group" aria-label={t("period")}>
           {[3, 6, 12, 0].map((r) => (
-            <button key={r} className={range === r ? "active" : ""} onClick={() => setRange(r)}>
+            <button key={r} aria-pressed={range === r} className={range === r ? "active" : ""} onClick={() => setRange(r)}>
               {r ? t("last" + r) : t("allTime")}
             </button>
           ))}
@@ -155,8 +156,8 @@ function Analytics() {
             <YAxis stroke="var(--muted)" tickLine={false} axisLine={false} tickFormatter={short} width={48} />
             <Tooltip formatter={(v) => money(v)} {...tooltipStyle} />
             <Legend />
-            <Bar dataKey="income" name={t("income")} fill="#22c55e" radius={[6, 6, 0, 0]} />
-            <Bar dataKey="expense" name={t("expense")} fill="#ef4444" radius={[6, 6, 0, 0]} />
+            <Bar dataKey="income" name={t("income")} fill="#7DC4A5" radius={[4, 4, 0, 0]} maxBarSize={28} />
+            <Bar dataKey="expense" name={t("expense")} fill="#C2A46D" radius={[4, 4, 0, 0]} maxBarSize={28} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -164,7 +165,7 @@ function Analytics() {
       <div className="box">
         <div className="coach-head">
           <h3>{t("categoriesFor")}</h3>
-          <select className="compact" value={selMonth || ""} onChange={(e) => setSelMonth(e.target.value)}>
+          <select className="compact" aria-label={t("categoriesFor")} value={selMonth || ""} onChange={(e) => setSelMonth(e.target.value)}>
             {[...allMonths].reverse().map((m) => (
               <option key={m} value={m}>{monthLabel(m, lang, true)}</option>
             ))}
@@ -193,7 +194,7 @@ function Analytics() {
             <tbody>
               {categories.map((c) => (
                 <tr key={c.id}>
-                  <td><span className="dot" style={{ background: c.color }} />{c.icon} {c.label}</td>
+                  <td><span className="dot" style={{ background: c.color }} />{c.label}</td>
                   <td className="num nowrap">{money(c.value)}</td>
                   <td className="num">{Math.round(c.share)}%</td>
                   <td className={`num ${c.change > 0 ? "red" : "green"}`}>
@@ -213,7 +214,7 @@ function Analytics() {
             const c = catInfo(m.category, lang);
             return (
               <div key={m.name} className="merchant">
-                <span>{c.icon} {m.name}</span>
+                <span className="with-badge"><CatBadge info={c} size={28} />{m.name}</span>
                 <span className="muted small">{m.count} {t("times")}</span>
                 <b>{money(m.sum)}</b>
               </div>

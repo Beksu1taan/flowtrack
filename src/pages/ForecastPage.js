@@ -4,6 +4,8 @@ import { catInfo, money, monthLabel } from "../categories";
 import CoachCard from "../components/CoachCard";
 import GoalCard from "../components/GoalCard";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend, ReferenceLine } from "recharts";
+import CatBadge from "../components/CatBadge";
+import UpcomingCard from "../components/UpcomingCard";
 
 const short = (v) => (Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `${Math.round(v / 1e3)}k` : v);
 
@@ -14,7 +16,7 @@ function ForecastPage() {
   if (!insights) {
     return (
       <div className="page">
-        <h1>🔮 {t("forecastTitle")}</h1>
+        <h1>{t("forecastTitle")}</h1>
         <p className="muted">{t("loading")}</p>
       </div>
     );
@@ -26,7 +28,7 @@ function ForecastPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <h1>🔮 {t("forecastTitle")}</h1>
+        <h1>{t("forecastTitle")}</h1>
         <span className="muted">{monthLabel(s.month, lang, true)}</span>
       </div>
 
@@ -51,31 +53,33 @@ function ForecastPage() {
                 <Tooltip formatter={(v) => money(v)} labelFormatter={(d) => `${t("day")} ${d}`} {...tooltipStyle} />
                 <Legend />
                 {s.expectedIncome > 0 && (
-                  <ReferenceLine y={s.expectedIncome} stroke="#22c55e" strokeDasharray="4 4" label={{ value: t("expectedIncome"), fill: "#22c55e", fontSize: 12, position: "insideTopLeft" }} />
+                  <ReferenceLine y={s.expectedIncome} stroke="#7DC4A5" strokeDasharray="4 4" label={{ value: t("expectedIncome"), fill: "#7DC4A5", fontSize: 12, position: "insideTopLeft" }} />
                 )}
-                <Line type="monotone" dataKey="previous" name={t("prevMonth")} stroke="#64748b" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="current" name={t("curMonth")} stroke="#3b82f6" strokeWidth={3} dot={false} />
-                <Line type="monotone" dataKey="projection" name={t("projection")} stroke="#f97316" strokeWidth={2} strokeDasharray="6 4" dot={false} />
+                <Line type="monotone" dataKey="previous" name={t("prevMonth")} stroke="#8A9A93" strokeWidth={1.5} dot={false} />
+                <Line type="monotone" dataKey="current" name={t("curMonth")} stroke="#C2A46D" strokeWidth={2.5} dot={false} />
+                <Line type="monotone" dataKey="projection" name={t("projection")} stroke="#DCC38F" strokeWidth={1.5} strokeDasharray="5 5" dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
 
           <div className="grid2">
+            <UpcomingCard />
             <GoalCard />
-            <div className="box">
+          </div>
+
+          <div className="box">
               <h3>{t("categoryGrowth")}</h3>
               <p className="muted small">{t("vsSamePeriod")}</p>
               {s.categoryChanges.map((c) => {
                 const info = catInfo(c.category, lang);
                 return (
                   <div key={c.category} className="merchant">
-                    <span>{info.icon} {info.label}</span>
+                    <span className="with-badge"><CatBadge info={info} size={26} />{info.label}</span>
                     <span className="muted small">{money(c.previous)} → {money(c.current)}</span>
                     <b className={c.diff > 0 ? "red" : "green"}>{money(c.diff, { sign: true })}</b>
                   </div>
                 );
               })}
-            </div>
           </div>
         </>
       )}

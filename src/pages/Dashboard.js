@@ -4,10 +4,11 @@ import { useTx } from "../context/TransactionsContext";
 import { useLang } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
 import { catInfo, money, monthLabel, todayISO } from "../categories";
-import CoachCard from "../components/CoachCard";
 import GoalCard from "../components/GoalCard";
 import QuickAdd from "../components/QuickAdd";
 import TxRow from "../components/TxRow";
+import CatBadge from "../components/CatBadge";
+import Icon from "../components/Icon";
 
 function Dashboard() {
   const { transactions, loading, deleteTx, insights } = useTx();
@@ -36,9 +37,9 @@ function Dashboard() {
   if (!loading && transactions.length === 0) {
     return (
       <div className="page">
-        <h1>{t("welcome", { name: user.name })} 👋</h1>
+        <h1>{t("welcome", { name: user.name })}</h1>
         <div className="box empty-state">
-          <div className="empty-icon">📄</div>
+          <div className="empty-icon"><Icon name="file" size={30} /></div>
           <h2>{t("emptyTitle")}</h2>
           <p className="muted">{t("emptyText")}</p>
           <Link className="btn" to="/import">{t("uploadStatement")}</Link>
@@ -54,38 +55,62 @@ function Dashboard() {
   return (
     <div className="page">
       <div className="page-head">
-        <h1>{t("welcome", { name: user.name })} 👋</h1>
+        <h1>{t("welcome", { name: user.name })}</h1>
         <span className="muted">{monthLabel(month, lang, true)}</span>
       </div>
 
-      <div className="cards">
-        <div className="card">
-          <h3>{t("incomeMonth")}</h3>
-          <p className="green">{money(totals.income)}</p>
-        </div>
-        <div className="card">
-          <h3>{t("expenseMonth")}</h3>
-          <p className="red">{money(totals.expense)}</p>
-        </div>
-        <div className="card">
-          <h3>{t("monthBalance")}</h3>
-          <p className="blue">{money(totals.income - totals.expense)}</p>
-        </div>
-        <div className="card">
-          <h3>{t("projectedLeft")}</h3>
-          <p className={insights && insights.stats.projectedLeftover < 0 ? "red" : "green"}>
+      <section className="hero-panel">
+        <div className="hero-main">
+          <span className="hero-label">{t("projectedLeft")}</span>
+          <div className={`hero-figure ${insights && insights.stats.projectedLeftover < 0 ? "is-negative" : ""}`}>
             {insights ? money(insights.stats.projectedLeftover) : "…"}
-          </p>
+          </div>
+          {insights && (
+            <p className="hero-note">
+              {insights.aiMessage && <Icon name="spark" size={16} className="hero-note-icon" />}
+              {insights.aiMessage || insights.message}
+            </p>
+          )}
+          {insights && insights.stats.hasData && (
+            <p className="hero-basis">
+              {insights.stats.historyMonths >= 1 ? t("forecastBasis", { n: insights.stats.historyMonths }) : t("forecastBasisLow")}
+              {insights.stats.upcomingExpenseTotal > 0 && (
+                <> · {t("upcomingTitle").toLowerCase()}: {money(insights.stats.upcomingExpenseTotal)}</>
+              )}
+            </p>
+          )}
         </div>
-      </div>
-
-      <CoachCard />
+        <dl className="hero-stats">
+          <div>
+            <dt>{t("incomeMonth")}</dt>
+            <dd>{money(totals.income)}</dd>
+          </div>
+          <div>
+            <dt>{t("expenseMonth")}</dt>
+            <dd>{money(totals.expense)}</dd>
+            {insights && insights.stats.changePct !== null && (
+              <small className={insights.stats.changePct > 0 ? "red" : "green"}>
+                {insights.stats.changePct > 0 ? "+" : "−"}{Math.abs(insights.stats.changePct)}% {t("everydayVsLast")}
+              </small>
+            )}
+          </div>
+          <div>
+            <dt>{t("monthBalance")}</dt>
+            <dd>{money(totals.income - totals.expense)}</dd>
+          </div>
+          <div>
+            <dt>{t("dailyLimit")}</dt>
+            <dd>{insights ? (insights.stats.dailyLimit > 0 ? money(insights.stats.dailyLimit) : t("limitUsed")) : "…"}</dd>
+            <small className="muted-on-dark">{insights && insights.stats.goal ? t("dailyWithGoal") : t("dailyNoGoal")}</small>
+          </div>
+        </dl>
+      </section>
 
       <div className="grid2">
         <GoalCard />
 
         <div className="box">
-          <h3>🧩 {t("byCategoryMonth")}</h3>
+          <h3>{t("byCategoryMonth")}</h3>
           {byCategory.length === 0 && <p className="muted">{t("noData")}</p>}
           <div className="cat-bars">
             {byCategory.slice(0, 7).map(([id, sum]) => {
@@ -93,7 +118,7 @@ function Dashboard() {
               return (
                 <div key={id} className="cat-bar">
                   <div className="cat-bar-label">
-                    <span>{c.icon} {c.label}</span>
+                    <span className="with-badge"><CatBadge info={c} size={26} />{c.label}</span>
                     <b>{money(sum)}</b>
                   </div>
                   <div className="cat-bar-track">
@@ -109,7 +134,7 @@ function Dashboard() {
       <div className="grid2">
         <div className="box">
           <div className="coach-head">
-            <h3>🧾 {t("recent")}</h3>
+            <h3>{t("recent")}</h3>
             <Link className="link" to="/transactions">{t("showAll")}</Link>
           </div>
           {transactions.slice(0, 8).map((tx) => (

@@ -1,6 +1,7 @@
 import { useTx } from "../context/TransactionsContext";
 import { useLang } from "../context/LanguageContext";
 import { money } from "../categories";
+import Icon from "./Icon";
 
 const STATUS_CLASS = {
   ok: "good",
@@ -19,7 +20,7 @@ function CoachCard({ compact = false }) {
     return (
       <div className="box coach">
         <div className="coach-head">
-          <h3>🤖 {t("coachTitle")}</h3>
+          <h3><Icon name="spark" /> {t("coachTitle")}</h3>
         </div>
         <p className="muted">{insightsLoading ? t("loading") : "—"}</p>
       </div>
@@ -34,9 +35,9 @@ function CoachCard({ compact = false }) {
   return (
     <div className={`box coach coach-${STATUS_CLASS[status] || "good"}`}>
       <div className="coach-head">
-        <h3>🤖 {t("coachTitle")}</h3>
+        <h3><Icon name="spark" /> {t("coachTitle")}</h3>
         {stats.hasData && <span className={`chip chip-${STATUS_CLASS[status] || "good"}`}>{t(statusKey)}</span>}
-        <span className={`chip ${aiMessage ? "chip-ai" : ""}`}>{aiMessage ? t("coachAi") : t("coachBasic")}</span>
+        {aiMessage && <span className="chip chip-ai">{t("coachAi")}</span>}
       </div>
 
       <p className={`coach-text ${insightsLoading ? "fading" : ""}`}>{text}</p>
@@ -48,7 +49,7 @@ function CoachCard({ compact = false }) {
             <b>{money(stats.spentMTD)}</b>
             {stats.changePct !== null && (
               <small className={stats.changePct > 0 ? "red" : "green"}>
-                {stats.changePct > 0 ? "▲" : "▼"} {Math.abs(stats.changePct)}% {t("vsLastMonth")}
+                {stats.changePct > 0 ? "+" : "−"}{Math.abs(stats.changePct)}% {t("everydayVsLast")}
               </small>
             )}
           </div>

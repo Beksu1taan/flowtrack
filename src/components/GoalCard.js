@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTx } from "../context/TransactionsContext";
 import { useLang } from "../context/LanguageContext";
 import { money, dateLabel } from "../categories";
+import Icon from "./Icon";
 
 const plusMonths = (n) => {
   const d = new Date();
@@ -53,7 +54,7 @@ function GoalCard() {
   if (!goal || editing) {
     return (
       <form className="box goal" onSubmit={submit}>
-        <h3>🎯 {t("goalTitle")}</h3>
+        <h3><Icon name="target" /> {t("goalTitle")}</h3>
         <label>
           {t("goalName")}
           <input value={form.title} placeholder={t("goalNamePlaceholder")} onChange={(e) => setForm({ ...form, title: e.target.value })} />
@@ -88,7 +89,7 @@ function GoalCard() {
   return (
     <div className="box goal">
       <div className="coach-head">
-        <h3>🎯 {goal.title}</h3>
+        <h3><Icon name="target" /> {goal.title}</h3>
         <button className="link" onClick={startEdit}>{t("edit")}</button>
         <button className="link danger" onClick={remove}>{t("delete")}</button>
       </div>
@@ -116,9 +117,14 @@ function GoalCard() {
                   have: money(insights.stats.projectedLeftover),
                 })}
               </li>
-              <li className={g.projectedAtDeadline >= g.target ? "green" : "red"}>
-                {t("goalAtDeadline", { amount: money(g.projectedAtDeadline) })}
+              <li className={g.reachable ? "green" : "red"}>
+                {g.reachable
+                  ? t("goalEtaOk", { date: g.etaDate ? dateLabel(g.etaDate, lang) : dateLabel(g.deadline, lang) })
+                  : g.etaDate
+                  ? t("goalEtaLate", { date: dateLabel(g.etaDate, lang) })
+                  : t("goalEtaNever")}
               </li>
+              <li className="muted">{t("goalPace", { amount: money(Math.max(0, g.monthlySavings)) })}</li>
             </ul>
           )}
         </>

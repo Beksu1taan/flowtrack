@@ -2,57 +2,105 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { computeInsights, templateMessage } = require("../lib/forecast");
 
-const tx = (date, amount, type = "expense", category = "food") => ({ date, amount, type, category });
+const pad = (n) => String(n).padStart(2, "0");
+const tx = (date, amount, type, category, description) => ({ date, amount, type, category, description });
 
-// Сентябрь: доход 400к, расходы 300к (по 10к в день). Октябрь: к 15-му потрачено 225к (15к в день).
-const data = [tx("2024-09-01", 400000, "income", "salary")];
-for (let d = 1; d <= 30; d++) data.push(tx(`2024-09-${String(d).padStart(2, "0")}`, 10000));
-data.push(tx("2024-10-01", 400000, "income", "salary"));
-for (let d = 1; d <= 15; d++) data.push(tx(`2024-10-${String(d).padStart(2, "0")}`, 15000, "expense", d % 2 ? "food" : "transport"));
+function month(y, m, days, { daily = 10000, salary = 650000, rent = 180000, phone = 7990, upTo = days } = {}) {
+  const out = [];
+  const p = `${y}-${pad(m)}`;
+  if (upTo >= 1) out.push(tx(`${p}-01`, rent, "expense", "transfers", "Сауле К."));
+  if (upTo >= 5) out.push(tx(`${p}-05`, salary, "income", "salary", "ТОО Data Solutions зарплата"));
+  if (upTo >= 10) out.push(tx(`${p}-10`, phone, "expense", "utilities", "Beeline KZ"));
+  for (let d = 1; d <= Math.min(days, upTo); d++) {
+    out.push(tx(`${p}-${pad(d)}`, daily * 0.6, "expense", "food", "GLOVO ALMATY"));
+    out.push(tx(`${p}-${pad(d)}`, daily * 0.4, "expense", "transport", "Yandex.Go"));
+  }
+  return out;
+}
 
-test("Сравнение с прошлым месяцем и прогноз", () => {
-  const s = computeInsights(data, null, "2024-10-15");
-  assert.strictEqual(s.spentMTD, 225000);
-  assert.strictEqual(s.prevSamePeriodSpent, 150000);
+const history = [...month(2026, 9, 30), ...month(2026, 10, 31), ...month(2026, 11, 30)];
+
+test("Аренда и связь не растягиваются на весь месяц", () => {
+  const data = [...history, ...month(2026, 12, 31, { upTo: 7 })];
+  const s = computeInsights(data, null, "2026-12-07");
+  assert.strictEqual(s.historyMonths, 3);
+  assert.strictEqual(s.confidence, "high");
+  assert.strictEqual(s.dailyRate, 10000);
+  assert.deepStrictEqual(s.upcomingExpenses.map((r) => [r.name, r.amount, r.day]), [["Beeline KZ", 7990, 10]]);
+  assert.strictEqual(s.spentMTD, 180000 + 70000);
+  assert.strictEqual(s.projectedSpend, 180000 + 310000 + 7990);
+  assert.strictEqual(s.expectedIncome, 650000);
+  assert.strictEqual(s.projectedLeftover, 650000 - 497990);
+  assert.strictEqual(s.changePct, 0);
+});
+
+test("Зарплата ещё не пришла — учитывается как ожидаемый доход", () => {
+  const data = [...history, ...month(2026, 12, 31, { upTo: 3 })];
+  const s = computeInsights(data, null, "2026-12-03");
+  assert.strictEqual(s.incomeMTD, 0);
+  assert.strictEqual(s.upcomingIncomeTotal, 650000);
+  assert.strictEqual(s.expectedIncome, 650000);
+  assert.strictEqual(s.projectedLeftover, 650000 - (210000 + 280000 + 7990));
+});
+
+test("Темп трат вырос — прогноз смешивает текущий темп и историю", () => {
+  const data = [...history, ...month(2026, 12, 31, { upTo: 7, daily: 15000 })];
+  const s = computeInsights(data, null, "2026-12-07");
   assert.strictEqual(s.changePct, 50);
-  // линейно: 15к*31 = 465к; история: 300к; вес 15/31 → ~379 839
-  assert.ok(s.projectedSpend > 370000 && s.projectedSpend < 390000, String(s.projectedSpend));
-  assert.strictEqual(s.expectedIncome, 400000);
-  assert.strictEqual(s.projectedLeftover, 400000 - s.projectedSpend);
-  assert.strictEqual(s.series.length, 31);
-  assert.strictEqual(s.series[14].current, 225000);
-  assert.strictEqual(s.series[30].projection, s.projectedSpend);
+  const w = 7 / 31;
+  assert.strictEqual(s.dailyRate, Math.round(w * 15000 + (1 - w) * 10000));
+  assert.strictEqual(s.status, "at_risk");
 });
 
-test("Цель 1 000 000 за 3 месяца — в минусе", () => {
-  const goal = { title: "Ноутбук", target_amount: 1000000, start_amount: 0, start_date: "2024-10-01", deadline: "2024-12-31" };
-  const s = computeInsights(data, goal, "2024-10-15");
-  assert.ok(s.goal.requiredThisMonth > 320000 && s.goal.requiredThisMonth < 340000, String(s.goal.requiredThisMonth));
-  assert.ok(s.goal.gapThisMonth < 0);
-  assert.strictEqual(s.goal.status, "off_track");
-  assert.strictEqual(s.goal.saved, 400000 - 225000);
+test("Разовая крупная покупка не умножается на оставшиеся дни", () => {
+  const data = [...history, ...month(2026, 12, 31, { upTo: 7 }), tx("2026-12-06", 600000, "expense", "shopping", "Technodom")];
+  const s = computeInsights(data, null, "2026-12-07");
+  assert.strictEqual(s.oneOffMTD, 600000);
+  assert.strictEqual(s.dailyRate, 10000);
+  assert.strictEqual(s.projectedSpend, 250000 + 600000 + 240000 + 7990);
+});
+
+test("Цель: дата достижения и честная оценка, без отрицательных накоплений", () => {
+  const data = [...history, ...month(2026, 12, 31, { upTo: 7 })];
+  const goal = { title: "MacBook", target_amount: 1200000, start_amount: 0, start_date: "2026-12-07", deadline: "2027-03-01" };
+  const s = computeInsights(data, goal, "2026-12-07");
+  const g = s.goal;
+  assert.ok(g.monthlySavings > 150000 && g.monthlySavings < 160000, String(g.monthlySavings));
+  assert.ok(g.projectedAtDeadline >= g.saved);
+  assert.strictEqual(g.reachable, false);
+  assert.ok(g.etaDate > "2027-03-01", g.etaDate);
+  assert.ok(g.etaDate < "2027-09-01", g.etaDate);
   const msg = templateMessage(s, "ru");
-  assert.match(msg, /на 50% больше/);
-  assert.match(msg, /в минусе/);
-  assert.match(msg, /исчерпан/);
+  assert.match(msg, /позже срока/);
+  assert.doesNotMatch(msg, /NaN|undefined|Infinity/);
 });
 
-test("Цель достижима", () => {
-  const goal = { title: "Отпуск", target_amount: 240000, start_amount: 0, start_date: "2024-10-01", deadline: "2025-12-31" };
-  const s = computeInsights(data, goal, "2024-10-15");
+test("Цель реальна — в срок", () => {
+  const data = [...history, ...month(2026, 12, 31, { upTo: 7 })];
+  const goal = { title: "Отпуск", target_amount: 800000, start_amount: 0, start_date: "2026-12-01", deadline: "2027-06-30" };
+  const s = computeInsights(data, goal, "2026-12-07");
+  assert.strictEqual(s.goal.reachable, true);
   assert.strictEqual(s.goal.status, "on_track");
-  assert.match(templateMessage(s, "ru"), /успеваешь/);
+  assert.match(templateMessage(s, "ru"), /в срок/);
+});
+
+test("Нет истории — работает и честно помечает низкую точность", () => {
+  const s = computeInsights(month(2026, 12, 31, { upTo: 7 }), null, "2026-12-07");
+  assert.strictEqual(s.confidence, "low");
+  assert.ok(Number.isFinite(s.projectedLeftover));
+  assert.doesNotMatch(templateMessage(s, "ru"), /NaN|undefined/);
 });
 
 test("Нет данных", () => {
-  const s = computeInsights([], null, "2024-10-15");
+  const s = computeInsights([], null, "2026-12-07");
   assert.strictEqual(s.hasData, false);
   assert.match(templateMessage(s, "ru"), /Загрузи выписку/);
 });
 
-test("Цель, поставленная в середине месяца, требует часть суммы", () => {
-  const goal = { title: "Ноутбук", target_amount: 300000, start_amount: 0, start_date: "2024-10-15", deadline: "2025-01-14" };
-  const s = computeInsights(data, goal, "2024-10-15");
-  // ~100к в месяц, но в октябре осталось 17 дней из 31
-  assert.ok(s.goal.requiredThisMonth > 50000 && s.goal.requiredThisMonth < 60000, String(s.goal.requiredThisMonth));
+test("Последний день месяца", () => {
+  const data = [...history, ...month(2026, 12, 31)];
+  const s = computeInsights(data, null, "2026-12-31");
+  assert.strictEqual(s.daysLeft, 0);
+  assert.strictEqual(s.projectedSpend, s.spentMTD);
+  assert.strictEqual(s.projectedLeftover, s.incomeMTD - s.spentMTD);
 });

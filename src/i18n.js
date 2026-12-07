@@ -1,7 +1,5 @@
-// Все тексты интерфейса. {x} — подстановка: t("key", { x: 5 })
 const translations = {
   ru: {
-    // меню
     dashboard: "Главная",
     import: "Импорт выписки",
     transactions: "Операции",
@@ -9,10 +7,9 @@ const translations = {
     forecast: "Прогноз",
     settings: "Настройки",
     logout: "Выйти",
-    themeDark: "🌙 Тёмная",
-    themeLight: "☀️ Светлая",
+    themeDark: "Тёмная",
+    themeLight: "Светлая",
 
-    // общее
     income: "Доход",
     expense: "Расход",
     balance: "Баланс",
@@ -21,6 +18,12 @@ const translations = {
     date: "Дата",
     description: "Описание",
     save: "Сохранить",
+    saved: "Сохранено",
+    type: "Тип операции",
+    editTransaction: "Изменить операцию",
+    confirmDelete: "Да, удалить",
+    txNotFound: "Операция не найдена — возможно, её уже удалили",
+    selectRow: "Выбрать",
     cancel: "Отмена",
     delete: "Удалить",
     edit: "Изменить",
@@ -28,10 +31,9 @@ const translations = {
     all: "Все",
     loading: "Загрузка…",
     refresh: "Обновить",
-    showAll: "Все операции →",
+    showAll: "Все операции",
     noData: "Пока нет операций",
 
-    // главная
     welcome: "Привет, {name}",
     thisMonth: "Этот месяц",
     incomeMonth: "Доход за месяц",
@@ -44,16 +46,15 @@ const translations = {
     emptyText: "Загрузи выписку Kaspi или Halyk — приложение само разложит траты по категориям, сравнит месяцы и покажет прогноз.",
     uploadStatement: "Загрузить выписку",
 
-    // быстрый ввод
     addTransaction: "Добавить вручную",
     descriptionPlaceholder: "Например: обед, Magnum",
     add: "Добавить",
 
-    // AI-помощник
     coachTitle: "AI-помощник",
     coachAi: "AI",
     coachBasic: "без AI",
     vsLastMonth: "к прошлому месяцу",
+    everydayVsLast: "повседневных трат к прошлому месяцу",
     spentThisMonth: "Потрачено в этом месяце",
     dailyLimit: "Можно тратить в день",
     limitUsed: "лимит исчерпан",
@@ -64,7 +65,6 @@ const translations = {
     statusDone: "Цель достигнута",
     statusOverdue: "Срок цели прошёл",
 
-    // цель
     goalTitle: "Цель накопления",
     goalName: "На что копишь",
     goalNamePlaceholder: "Например: MacBook",
@@ -78,9 +78,18 @@ const translations = {
     goalThisMonth: "В этом месяце: нужно {need}, по прогнозу {have}",
     goalHint: "Накопления считаются как «уже накоплено» + (доходы − расходы) с даты постановки цели.",
     goalDelete: "Удалить цель?",
-    goalAtDeadline: "При текущем темпе к сроку будет ≈ {amount}",
+    goalEtaOk: "Успеваешь: цель будет достигнута к {date}",
+    goalEtaLate: "При текущем темпе — только к {date}",
+    goalEtaNever: "Сейчас денег на цель не остаётся",
+    goalPace: "Средние сбережения: {amount} в месяц",
+    forecastBasis: "Прогноз по {n} мес. истории",
+    forecastBasisLow: "Мало истории — загрузи выписку минимум за 2 месяца, чтобы прогноз стал точнее",
+    upcomingTitle: "Регулярные платежи впереди",
+    upcomingEmpty: "Все регулярные платежи этого месяца уже прошли",
+    upcomingDay: "около {day}-го",
+    dailyWithGoal: "с учётом цели",
+    dailyNoGoal: "до конца месяца",
 
-    // импорт
     importTitle: "Импорт выписки",
     importSubtitle: "Kaspi Gold (PDF), Halyk и другие банки — PDF, CSV или Excel (.xlsx)",
     dropHere: "Перетащи файл сюда или нажми, чтобы выбрать",
@@ -108,7 +117,6 @@ const translations = {
     src_ai: "AI",
     src_default: "не распознано",
 
-    // операции
     search: "Поиск по описанию или сумме…",
     allTypes: "Все типы",
     allCategories: "Все категории",
@@ -121,7 +129,6 @@ const translations = {
     source: "Источник",
     source_manual: "вручную",
 
-    // аналитика
     analyticsTitle: "Аналитика",
     last3: "3 месяца",
     last6: "6 месяцев",
@@ -139,7 +146,6 @@ const translations = {
     times: "раз",
     categoryTrend: "Динамика по категориям",
 
-    // прогноз
     forecastTitle: "Прогноз до конца месяца",
     cumulative: "Накопленные расходы по дням",
     curMonth: "Этот месяц",
@@ -148,10 +154,9 @@ const translations = {
     projectedSpend: "Прогноз расходов",
     expectedIncome: "Ожидаемый доход",
     categoryGrowth: "Где траты выросли",
-    vsSamePeriod: "к тем же дням прошлого месяца",
+    vsSamePeriod: "Повседневные траты к тем же дням прошлого месяца, без аренды и других регулярных платежей",
     day: "день",
 
-    // настройки
     settingsTitle: "Настройки",
     profile: "Профиль",
     language: "Язык",
@@ -166,7 +171,6 @@ const translations = {
     deleteAllConfirm: "Точно удалить все операции? Это нельзя отменить.",
     deleted: "Удалено: {count}",
 
-    // вход
     login: "Вход",
     register: "Регистрация",
     name: "Имя",
@@ -186,8 +190,8 @@ const translations = {
     forecast: "Forecast",
     settings: "Settings",
     logout: "Log out",
-    themeDark: "🌙 Dark",
-    themeLight: "☀️ Light",
+    themeDark: "Dark",
+    themeLight: "Light",
 
     income: "Income",
     expense: "Expense",
@@ -197,6 +201,12 @@ const translations = {
     date: "Date",
     description: "Description",
     save: "Save",
+    saved: "Saved",
+    type: "Transaction type",
+    editTransaction: "Edit transaction",
+    confirmDelete: "Yes, delete",
+    txNotFound: "Transaction not found — it may have been deleted",
+    selectRow: "Select",
     cancel: "Cancel",
     delete: "Delete",
     edit: "Edit",
@@ -204,7 +214,7 @@ const translations = {
     all: "All",
     loading: "Loading…",
     refresh: "Refresh",
-    showAll: "All transactions →",
+    showAll: "All transactions",
     noData: "No transactions yet",
 
     welcome: "Hi, {name}",
@@ -227,6 +237,7 @@ const translations = {
     coachAi: "AI",
     coachBasic: "basic",
     vsLastMonth: "vs last month",
+    everydayVsLast: "everyday spending vs last month",
     spentThisMonth: "Spent this month",
     dailyLimit: "Daily allowance",
     limitUsed: "limit used up",
@@ -250,7 +261,17 @@ const translations = {
     goalThisMonth: "This month: need {need}, forecast {have}",
     goalHint: "Savings = “already saved” + (income − expenses) since the goal was set.",
     goalDelete: "Delete goal?",
-    goalAtDeadline: "At this pace you'll have ≈ {amount} by the deadline",
+    goalEtaOk: "On track: reached by {date}",
+    goalEtaLate: "At this pace — only by {date}",
+    goalEtaNever: "Nothing is left for the goal right now",
+    goalPace: "Average savings: {amount} a month",
+    forecastBasis: "Forecast based on {n} months of history",
+    forecastBasisLow: "Little history — upload at least 2 months of statements for a sharper forecast",
+    upcomingTitle: "Regular payments ahead",
+    upcomingEmpty: "All regular payments for this month are done",
+    upcomingDay: "around day {day}",
+    dailyWithGoal: "including the goal",
+    dailyNoGoal: "until month end",
 
     importTitle: "Import statement",
     importSubtitle: "Kaspi Gold (PDF), Halyk and other banks — PDF, CSV or Excel (.xlsx)",
@@ -316,7 +337,7 @@ const translations = {
     projectedSpend: "Projected spending",
     expectedIncome: "Expected income",
     categoryGrowth: "Where spending grew",
-    vsSamePeriod: "vs same days last month",
+    vsSamePeriod: "Everyday spending vs the same days last month, excluding rent and other regular payments",
     day: "day",
 
     settingsTitle: "Settings",
