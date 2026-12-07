@@ -4,6 +4,7 @@ import {
   addTransaction,
   deleteTransaction,
   updateTransaction,
+  replaceTransaction,
   getGoal,
   saveGoal as saveGoalApi,
   deleteGoal as deleteGoalApi,
@@ -15,7 +16,6 @@ import { useLang } from "./LanguageContext";
 const TxContext = createContext();
 export const useTx = () => useContext(TxContext);
 
-// MySQL может отдать сумму строкой — приводим к числу
 const normalize = (list) =>
   (list || []).map((t) => ({
     ...t,
@@ -102,6 +102,18 @@ export function TxProvider({ children }) {
     }
   };
 
+  const createTx = async (tx) => {
+    const created = await addTransaction(tx);
+    await afterChange();
+    return created;
+  };
+
+  const editTx = async (id, tx) => {
+    const updated = await replaceTransaction(id, tx);
+    await afterChange();
+    return updated;
+  };
+
   const updateCategory = async (id, category, remember = false) => {
     const res = await updateTransaction(id, { category, remember });
     await afterChange();
@@ -132,6 +144,8 @@ export function TxProvider({ children }) {
         addTx,
         deleteTx,
         updateCategory,
+        createTx,
+        editTx,
         saveGoal,
         removeGoal,
         reload: async () => {
