@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { registerUser } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useLang } from "../context/LanguageContext";
+import AuthShell from "../components/AuthShell";
 
 function Register() {
   const [name, setName] = useState("");
@@ -30,7 +31,6 @@ function Register() {
     }
     setLoading(true);
     try {
-    
       login(await registerUser({ name, email, password, consent, aiConsent }));
       navigate("/import");
     } catch (err) {
@@ -41,40 +41,45 @@ function Register() {
   };
 
   return (
-    <div className="auth-page">
-      <form className="auth-card" onSubmit={handleRegister}>
-        <h1 className="logo">FlowTrack</h1>
-        <p className="muted small">{t("tagline")}</p>
-        <h2>{t("register")}</h2>
-
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("name")} required autoComplete="name" />
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("email")} required autoComplete="email" />
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("password")} required autoComplete="new-password" minLength={8} />
+    <AuthShell title="Создать аккаунт" subtitle="Бесплатно. Первая выписка разбирается меньше чем за минуту.">
+      <form className="auth-form" onSubmit={handleRegister}>
+        <label className="field">
+          <span>{t("name")}</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
+        </label>
+        <label className="field">
+          <span>{t("email")}</span>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        </label>
+        <label className="field">
+          <span>{t("password")}</span>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="new-password" minLength={8} />
+          <small>Минимум 8 символов, буквы и цифры</small>
+        </label>
 
         <label className="consent">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <span>
-            Я согласен(на) на сбор и обработку моих персональных данных в соответствии с{" "}
-            <Link to="/privacy" target="_blank">Политикой конфиденциальности</Link> <span className="red">*</span>
+            Согласен(на) на обработку персональных данных по{" "}
+            <Link to="/privacy" target="_blank">Политике конфиденциальности</Link>
           </span>
         </label>
         <label className="consent">
           <input type="checkbox" checked={aiConsent} onChange={(e) => setAiConsent(e.target.checked)} />
           <span>
-            Разрешаю AI-обработку (Claude, Anthropic, США) — трансграничная передача названий магазинов и сводных сумм без ФИО, ИИН и номеров карт.
-            Необязательно, можно включить позже.
+            Разрешаю AI-обработку через Claude (Anthropic, США): передаются только названия магазинов и суммы, без ФИО, ИИН и номеров карт. Можно включить позже.
           </span>
         </label>
 
-        {error && <p className="red small">{error}</p>}
+        {error && <p className="form-error" role="alert">{error}</p>}
 
-        <button type="submit" disabled={loading || !consent}>{loading ? t("loading") : t("register")}</button>
+        <button type="submit" className="btn-lg" disabled={loading || !consent}>{loading ? t("loading") : "Создать аккаунт"}</button>
 
-        <p>
+        <p className="auth-switch">
           {t("haveAccount")} <Link to="/login">{t("login")}</Link>
         </p>
       </form>
-    </div>
+    </AuthShell>
   );
 }
 

@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { loginUser } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useLang } from "../context/LanguageContext";
+import AuthShell from "../components/AuthShell";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -20,7 +21,7 @@ function Login() {
     setLoading(true);
     try {
       login(await loginUser({ email, password }));
-      navigate("/");
+      navigate("/app");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -29,24 +30,26 @@ function Login() {
   };
 
   return (
-    <div className="auth-page">
-      <form className="auth-card" onSubmit={handleLogin}>
-        <h1 className="logo">FlowTrack</h1>
-        <p className="muted small">{t("tagline")}</p>
-        <h2>{t("login")}</h2>
+    <AuthShell title="С возвращением" subtitle="Войди, чтобы увидеть свой бюджет и прогноз на месяц.">
+      <form className="auth-form" onSubmit={handleLogin}>
+        <label className="field">
+          <span>{t("email")}</span>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        </label>
+        <label className="field">
+          <span>{t("password")}</span>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        </label>
 
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("email")} required autoComplete="email" />
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("password")} required autoComplete="current-password" />
+        {error && <p className="form-error" role="alert">{error}</p>}
 
-        {error && <p className="red small">{error}</p>}
+        <button type="submit" className="btn-lg" disabled={loading}>{loading ? t("loading") : t("login")}</button>
 
-        <button type="submit" disabled={loading}>{loading ? t("loading") : t("login")}</button>
-
-        <p>
-          {t("noAccount")} <Link to="/register">{t("register")}</Link>
+        <p className="auth-switch">
+          {t("noAccount")} <Link to="/register">Создать аккаунт</Link>
         </p>
       </form>
-    </div>
+    </AuthShell>
   );
 }
 

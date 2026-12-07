@@ -8,7 +8,6 @@ function readSaved() {
   try {
     const token = localStorage.getItem("token");
     const user = JSON.parse(localStorage.getItem("user") || "null");
-    // Старая версия хранила пользователя без токена — такую сессию сбрасываем
     return token && user ? user : null;
   } catch {
     return null;

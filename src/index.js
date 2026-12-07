@@ -8,6 +8,10 @@ import { LanguageProvider } from "./context/LanguageContext";
 import { AuthProvider } from "./context/AuthContext";
 import { TxProvider } from "./context/TransactionsContext";
 
+import "@fontsource/prata/400.css";
+import "@fontsource/golos-text/400.css";
+import "@fontsource/golos-text/500.css";
+import "@fontsource/golos-text/600.css";
 import "./styles.css";
 
 const root = ReactDOM.createRoot(document.getElementById("root"));

@@ -4,30 +4,26 @@ const ThemeContext = createContext();
 
 export const useTheme = () => useContext(ThemeContext);
 
-export function ThemeProvider({ children }) {
-
-  // начальная тема
-  const [theme, setTheme] = useState(() => {
+function readTheme() {
+  try {
     return localStorage.getItem("theme") || "dark";
-  });
+  } catch {
+    return "dark";
+  }
+}
 
-  // применение темы
+export function ThemeProvider({ children }) {
+  const [theme, setTheme] = useState(readTheme);
+
   useEffect(() => {
     document.body.setAttribute("data-theme", theme);
-    requestAnimationFrame(() => {
-      document.body.classList.add("theme-ready");
-    });
-
-    localStorage.setItem("theme", theme);
+    requestAnimationFrame(() => document.body.classList.add("theme-ready"));
+    try {
+      localStorage.setItem("theme", theme);
+    } catch {}
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme(prev => (prev === "dark" ? "light" : "dark"));
-  };
+  const toggleTheme = () => setTheme((prev) => (prev === "dark" ? "light" : "dark"));
 
-  return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>;
 }

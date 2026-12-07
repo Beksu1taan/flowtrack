@@ -1,8 +1,9 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 
 import Header from "./components/Header";
 import Footer from "./components/Footer";
+import ConsentGate from "./components/ConsentGate";
 
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -15,7 +16,6 @@ import ForecastPage from "./pages/ForecastPage";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 import Privacy from "./pages/Privacy";
-import ConsentGate from "./components/ConsentGate";
 
 function App() {
   const { user } = useAuth();
@@ -23,9 +23,11 @@ function App() {
   if (!user) {
     return (
       <Routes>
+        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/privacy" element={<div className="content"><Privacy /></div>} />
-        <Route path="*" element={<Login />} />
+        <Route path="/privacy" element={<div className="content standalone"><Privacy /></div>} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
   }
@@ -36,7 +38,8 @@ function App() {
       <ConsentGate />
       <main className="content">
         <Routes>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Navigate to="/app" replace />} />
+          <Route path="/app" element={<Dashboard />} />
           <Route path="/import" element={<Import />} />
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/transaction/:id" element={<TransactionDetail />} />
@@ -44,7 +47,8 @@ function App() {
           <Route path="/forecast" element={<ForecastPage />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/privacy" element={<Privacy />} />
-          <Route path="/login" element={<Dashboard />} />
+          <Route path="/login" element={<Navigate to="/app" replace />} />
+          <Route path="/register" element={<Navigate to="/import" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
         <Footer />

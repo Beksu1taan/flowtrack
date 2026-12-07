@@ -63,7 +63,7 @@ function Privacy() {
       <p>Если произойдёт нарушение безопасности, мы сообщим уполномоченному органу в течение одного рабочего дня и уведомим пострадавших пользователей.</p>
 
       <p className="btn-row">
-        <Link className="btn" to="/">← Назад</Link>
+        <Link className="btn ghost-btn" to="/">На главную</Link>
       </p>
     </div>
   );

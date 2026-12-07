@@ -6,14 +6,14 @@ function CategorySelect({ value, onChange, type, className = "", ...rest }) {
   const ids = type === "income" ? INCOME_IDS : type === "expense" ? EXPENSE_IDS : null;
   const option = (id) => (
     <option key={id} value={id}>
-      {CATEGORIES[id].icon} {CATEGORIES[id][lang]}
+      {CATEGORIES[id][lang]}
     </option>
   );
   const isCustom = value && !CATEGORIES[value];
 
   return (
     <select className={className} value={value || ""} onChange={(e) => onChange(e.target.value)} {...rest}>
-      {isCustom && <option value={value}>📌 {value}</option>}
+      {isCustom && <option value={value}>{value}</option>}
       {ids ? (
         ids.map(option)
       ) : (

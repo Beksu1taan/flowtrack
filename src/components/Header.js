@@ -2,14 +2,16 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { useLang } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
+import Icon from "./Icon";
+import Logo from "./Logo";
 
 const NAV = [
-  ["/", "📊", "dashboard"],
-  ["/import", "📥", "import"],
-  ["/transactions", "🧾", "transactions"],
-  ["/analytics", "📈", "analytics"],
-  ["/forecast", "🔮", "forecast"],
-  ["/settings", "⚙️", "settings"],
+  ["/app", "dashboard", "dashboard"],
+  ["/import", "import", "import"],
+  ["/transactions", "transactions", "transactions"],
+  ["/analytics", "analytics", "analytics"],
+  ["/forecast", "forecast", "forecast"],
+  ["/settings", "settings", "settings"],
 ];
 
 function Header() {
@@ -20,40 +22,46 @@ function Header() {
 
   const handleLogout = () => {
     logout();
-    navigate("/login");
+    navigate("/");
   };
+
+  const initials = (user?.name || "?").trim().slice(0, 1).toUpperCase();
 
   return (
     <aside className="sidebar">
-      <h2 className="logo">FlowTrack</h2>
+      <Logo to="/app" />
 
-      {user && (
-        <div className="user-box">
-          <p>👋 {user.name}</p>
-          <span>{user.email}</span>
-        </div>
-      )}
-
-      <nav className="nav">
+      <nav className="nav" aria-label="Разделы">
         {NAV.map(([to, icon, key]) => (
-          <NavLink key={to} to={to} end={to === "/"}>
-            <span className="nav-icon">{icon}</span>
+          <NavLink key={to} to={to} end={to === "/app"}>
+            <Icon name={icon} />
             <span className="nav-label">{t(key)}</span>
           </NavLink>
         ))}
       </nav>
 
-      <div className="controls">
-        <button className="ghost" onClick={toggleTheme}>
-          {theme === "dark" ? t("themeDark") : t("themeLight")}
-        </button>
-        <select value={lang} onChange={(e) => setLang(e.target.value)}>
-          <option value="ru">RU</option>
-          <option value="en">EN</option>
-        </select>
-        <button className="logout" onClick={handleLogout}>
-          {t("logout")}
-        </button>
+      <div className="sidebar-foot">
+        {user && (
+          <div className="user-box">
+            <span className="avatar">{initials}</span>
+            <span className="user-meta">
+              <b>{user.name}</b>
+              <small>{user.email}</small>
+            </span>
+          </div>
+        )}
+        <div className="controls">
+          <button className="icon-btn" onClick={toggleTheme} aria-label={theme === "dark" ? t("themeLight") : t("themeDark")}>
+            <Icon name={theme === "dark" ? "sun" : "moon"} />
+          </button>
+          <select className="compact" value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Язык">
+            <option value="ru">RU</option>
+            <option value="en">EN</option>
+          </select>
+          <button className="icon-btn" onClick={handleLogout} aria-label={t("logout")}>
+            <Icon name="logout" />
+          </button>
+        </div>
       </div>
     </aside>
   );

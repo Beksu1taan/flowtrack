@@ -7,7 +7,7 @@ function NotFound() {
     <div className="page center">
       <h1>404</h1>
       <p>{t("notFound")}</p>
-      <Link to="/">{t("dashboard")} →</Link>
+      <Link className="btn" to="/app">{t("dashboard")}</Link>
     </div>
   );
 }

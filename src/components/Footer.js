@@ -1,7 +1,10 @@
+import { Link } from "react-router-dom";
+
 function Footer() {
   return (
     <footer className="footer">
-      <p>© 2026 FlowTrack</p>
+      <span>© 2026 FlowTrack</span>
+      <Link to="/privacy">Политика конфиденциальности</Link>
     </footer>
   );
 }

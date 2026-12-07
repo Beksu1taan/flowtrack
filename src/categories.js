@@ -1,28 +1,25 @@
-// Категории: подписи, иконки и цвета. id совпадают с сервером.
 export const CATEGORIES = {
-  food: { ru: "Кафе и доставка", en: "Eating out", icon: "🍔", color: "#f97316", type: "expense" },
-  groceries: { ru: "Продукты", en: "Groceries", icon: "🛒", color: "#22c55e", type: "expense" },
-  transport: { ru: "Транспорт", en: "Transport", icon: "🚕", color: "#3b82f6", type: "expense" },
-  shopping: { ru: "Покупки", en: "Shopping", icon: "🛍️", color: "#a855f7", type: "expense" },
-  utilities: { ru: "Коммуналка и связь", en: "Bills", icon: "💡", color: "#eab308", type: "expense" },
-  health: { ru: "Здоровье", en: "Health", icon: "💊", color: "#ef4444", type: "expense" },
-  entertainment: { ru: "Развлечения", en: "Entertainment", icon: "🎬", color: "#ec4899", type: "expense" },
-  education: { ru: "Образование", en: "Education", icon: "📚", color: "#14b8a6", type: "expense" },
-  beauty: { ru: "Красота", en: "Beauty", icon: "💅", color: "#f472b6", type: "expense" },
-  transfers: { ru: "Переводы", en: "Transfers", icon: "💸", color: "#64748b", type: "expense" },
-  cash: { ru: "Наличные", en: "Cash", icon: "🏧", color: "#94a3b8", type: "expense" },
-  other: { ru: "Другое", en: "Other", icon: "📦", color: "#78716c", type: "expense" },
-  salary: { ru: "Зарплата", en: "Salary", icon: "💼", color: "#4ade80", type: "income" },
-  transfer_in: { ru: "Входящие переводы", en: "Incoming transfers", icon: "📥", color: "#38bdf8", type: "income" },
-  cashback: { ru: "Кэшбэк", en: "Cashback", icon: "🎁", color: "#facc15", type: "income" },
-  other_income: { ru: "Другой доход", en: "Other income", icon: "💰", color: "#2dd4bf", type: "income" },
+  food: { ru: "Кафе и доставка", en: "Eating out", color: "#C98B5A", type: "expense" },
+  groceries: { ru: "Продукты", en: "Groceries", color: "#7FA68A", type: "expense" },
+  transport: { ru: "Транспорт", en: "Transport", color: "#6F8FB0", type: "expense" },
+  shopping: { ru: "Покупки", en: "Shopping", color: "#A57CA8", type: "expense" },
+  utilities: { ru: "Коммуналка и связь", en: "Bills", color: "#C2A46D", type: "expense" },
+  health: { ru: "Здоровье", en: "Health", color: "#C4706A", type: "expense" },
+  entertainment: { ru: "Развлечения", en: "Entertainment", color: "#B4789A", type: "expense" },
+  education: { ru: "Образование", en: "Education", color: "#5E9C95", type: "expense" },
+  beauty: { ru: "Красота", en: "Beauty", color: "#D29BA4", type: "expense" },
+  transfers: { ru: "Переводы", en: "Transfers", color: "#8C9AA3", type: "expense" },
+  cash: { ru: "Наличные", en: "Cash", color: "#A3A08A", type: "expense" },
+  other: { ru: "Другое", en: "Other", color: "#7D857F", type: "expense" },
+  salary: { ru: "Зарплата", en: "Salary", color: "#78B08F", type: "income" },
+  transfer_in: { ru: "Входящие переводы", en: "Incoming transfers", color: "#7FA3BF", type: "income" },
+  cashback: { ru: "Кэшбэк", en: "Cashback", color: "#D1B77A", type: "income" },
+  other_income: { ru: "Другой доход", en: "Other income", color: "#6FA9A0", type: "income" },
 };
 
 export const EXPENSE_IDS = Object.keys(CATEGORIES).filter((k) => CATEGORIES[k].type === "expense");
 export const INCOME_IDS = Object.keys(CATEGORIES).filter((k) => CATEGORIES[k].type === "income");
-
-// Для старых записей с произвольной категорией («Food», «еда»)
-const FALLBACK_COLORS = ["#0ea5e9", "#8b5cf6", "#f59e0b", "#10b981", "#e11d48", "#6366f1"];
+const FALLBACK_COLORS = ["#6F8FB0", "#A57CA8", "#C2A46D", "#7FA68A", "#C4706A", "#5E9C95"];
 function hashColor(s) {
   let h = 0;
   for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -31,16 +28,14 @@ function hashColor(s) {
 
 export function catInfo(id, lang = "ru") {
   const c = CATEGORIES[id];
-  if (c) return { id, label: c[lang] || c.ru, icon: c.icon, color: c.color };
-  return { id, label: id || "—", icon: "📌", color: hashColor(id) };
+  if (c) return { id, label: c[lang] || c.ru, icon: id, color: c.color };
+  return { id, label: id || "—", icon: "pin", color: hashColor(id) };
 }
-
-// 1234567.8 → "1 234 568 ₸"
 export function money(n, { sign = false } = {}) {
   const v = Math.round(Number(n) || 0);
-  const s = Math.abs(v).toLocaleString("ru-RU").replace(/ /g, " ");
+  const digits = String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
   const prefix = v < 0 ? "−" : sign && v > 0 ? "+" : "";
-  return `${prefix}${s} ₸`;
+  return `${prefix}${digits}\u00a0₸`;
 }
 
 const MONTHS = {
@@ -57,8 +52,6 @@ export function monthLabel(key, lang = "ru", full = false) {
   const names = (full ? MONTHS_FULL : MONTHS)[lang] || MONTHS.ru;
   return full ? `${names[m - 1]} ${y}` : `${names[m - 1]} ${String(y).slice(2)}`;
 }
-
-// "2026-10-05" → "5 окт"
 export function dateLabel(date, lang = "ru") {
   if (!date) return "";
   const [y, m, d] = date.split("-").map(Number);
