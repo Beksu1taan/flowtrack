@@ -16,7 +16,7 @@ function Transactions() {
   const [catFilter, setCatFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("all");
   const [limit, setLimit] = useState(PAGE);
-  const [ask, setAsk] = useState(null); // { tx, category }
+  const [ask, setAsk] = useState(null);
   const [notice, setNotice] = useState("");
 
   const months = useMemo(
@@ -64,31 +64,35 @@ function Transactions() {
   return (
     <div className="page">
       <div className="page-head">
-        <h1>🧾 {t("transactions")}</h1>
+        <h1>{t("transactions")}</h1>
         <span className="muted">
           {filtered.length} · {t("total")}: <b>{money(total, { sign: true })}</b>
         </span>
       </div>
 
       <div className="box filters">
-        <input placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+        <label className="sr-only" htmlFor="tx-search">{t("search")}</label>
+        <input id="tx-search" type="search" placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <label className="sr-only" htmlFor="tx-type">{t("allTypes")}</label>
+        <select id="tx-type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
           <option value="all">{t("allTypes")}</option>
           <option value="expense">{t("expense")}</option>
           <option value="income">{t("income")}</option>
         </select>
-        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+        <label className="sr-only" htmlFor="tx-cat">{t("allCategories")}</label>
+        <select id="tx-cat" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
           <option value="all">{t("allCategories")}</option>
           {usedCategories.map((id) => {
             const c = catInfo(id, lang);
             return (
               <option key={id} value={id}>
-                {c.icon} {c.label}
+                {c.label}
               </option>
             );
           })}
         </select>
-        <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}>
+        <label className="sr-only" htmlFor="tx-month">{t("allMonths")}</label>
+        <select id="tx-month" value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}>
           <option value="all">{t("allMonths")}</option>
           {months.map((m) => (
             <option key={m} value={m}>
@@ -119,7 +123,7 @@ function Transactions() {
       <div className="box list">
         {filtered.slice(0, limit).map((tx) => (
           <TxRow key={tx.id} tx={tx} onDelete={deleteTx}>
-            <CategorySelect className="compact" type={tx.type} value={tx.category} onChange={(c) => onCategory(tx, c)} />
+            <CategorySelect className="compact" aria-label={`${t("category")}: ${tx.description || ""}`} type={tx.type} value={tx.category} onChange={(c) => onCategory(tx, c)} />
           </TxRow>
         ))}
         {filtered.length > limit && (

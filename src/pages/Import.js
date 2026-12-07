@@ -6,6 +6,7 @@ import { useLang } from "../context/LanguageContext";
 import { money, dateLabel } from "../categories";
 import CategorySelect from "../components/CategorySelect";
 import CoachCard from "../components/CoachCard";
+import Icon from "../components/Icon";
 
 const BANKS = { kaspi: "Kaspi Gold", halyk: "Halyk Bank", jusan: "Jusan", excel: "Excel", csv: "CSV", other: "PDF" };
 
@@ -14,7 +15,7 @@ function Import() {
   const { t, lang } = useLang();
   const inputRef = useRef(null);
 
-  const [stage, setStage] = useState("upload"); // upload | reading | review | saving | done
+  const [stage, setStage] = useState("upload");
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -113,7 +114,7 @@ function Import() {
   return (
     <div className="page">
       <div className="page-head">
-        <h1>📥 {t("importTitle")}</h1>
+        <h1>{t("importTitle")}</h1>
         <span className="muted">{t("importSubtitle")}</span>
       </div>
 
@@ -122,7 +123,17 @@ function Import() {
       {(stage === "upload" || stage === "reading") && (
         <div
           className={`dropzone ${drag ? "drag" : ""} ${stage === "reading" ? "busy" : ""}`}
+          role="button"
+          tabIndex={stage === "upload" ? 0 : -1}
+          aria-label={t("dropHere")}
+          aria-busy={stage === "reading"}
           onClick={() => stage === "upload" && inputRef.current.click()}
+          onKeyDown={(e) => {
+            if (stage === "upload" && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              inputRef.current.click();
+            }
+          }}
           onDragOver={(e) => {
             e.preventDefault();
             setDrag(true);
@@ -138,6 +149,7 @@ function Import() {
             ref={inputRef}
             type="file"
             accept=".pdf,.csv,.txt,.xlsx"
+            aria-label={t("dropHere")}
             hidden
             onChange={(e) => handleFile(e.target.files[0])}
           />
@@ -149,7 +161,7 @@ function Import() {
             </>
           ) : (
             <>
-              <div className="empty-icon">📄</div>
+              <div className="empty-icon"><Icon name="file" size={30} /></div>
               <p><b>{t("dropHere")}</b></p>
               <p className="muted small">PDF · CSV · XLSX</p>
               <p className="muted small hint">{t("dropHint")}</p>
@@ -164,7 +176,7 @@ function Import() {
             <div className="card">
               <h3>{t("bank")}</h3>
               <p>{BANKS[preview.bank] || preview.bank}</p>
-              {preview.aiUsed && <span className="chip chip-ai">🤖 {t("aiUsed")}</span>}
+              {preview.aiUsed && <span className="chip chip-ai">{t("aiUsed")}</span>}
             </div>
             <div className="card">
               <h3>{t("period")}</h3>
@@ -179,8 +191,9 @@ function Import() {
             </div>
             <div className="card">
               <h3>{t("income")} / {t("expense")}</h3>
-              <p className="small-p">
-                <span className="green">{money(sums.income)}</span> / <span className="red">{money(sums.expense)}</span>
+              <p className="small-p stacked">
+                <span className="green">+{money(sums.income)}</span>
+                <span className="red">−{money(sums.expense)}</span>
               </p>
             </div>
           </div>
@@ -217,7 +230,7 @@ function Import() {
                   {visible.map((r) => (
                     <tr key={r.key} className={r.selected ? "" : "off"}>
                       <td>
-                        <input type="checkbox" checked={r.selected} onChange={(e) => update(r.key, { selected: e.target.checked })} />
+                        <input type="checkbox" aria-label={`${t("selectRow")}: ${r.description}`} checked={r.selected} onChange={(e) => update(r.key, { selected: e.target.checked })} />
                       </td>
                       <td className="nowrap">{dateLabel(r.date, lang)}</td>
                       <td>
@@ -229,7 +242,7 @@ function Import() {
                       </td>
                       <td>
                         <div className="cat-cell">
-                          <CategorySelect type={r.type} value={r.category} onChange={(c) => changeCategory(r, c)} />
+                          <CategorySelect aria-label={`${t("category")}: ${r.description}`} type={r.type} value={r.category} onChange={(c) => changeCategory(r, c)} />
                           {r.remember ? (
                             <label className="check small">
                               <input type="checkbox" checked={r.remember} onChange={(e) => update(r.key, { remember: e.target.checked })} />
@@ -259,11 +272,11 @@ function Import() {
       {stage === "done" && result && (
         <>
           <div className="box success">
-            <h2>✅ {t("importDone", { inserted: result.inserted })}</h2>
+            <h2>{t("importDone", { inserted: result.inserted })}</h2>
             {result.skipped > 0 && <p className="muted">{t("importSkipped", { skipped: result.skipped })}</p>}
             {result.rulesSaved > 0 && <p className="muted">{t("importRules", { rules: result.rulesSaved })}</p>}
             <div className="btn-row">
-              <Link className="btn" to="/">{t("toDashboard")}</Link>
+              <Link className="btn" to="/app">{t("toDashboard")}</Link>
               <button className="ghost" onClick={reset}>{t("importAnother")}</button>
             </div>
           </div>

@@ -6,6 +6,8 @@ import { useTx } from "../context/TransactionsContext";
 import { Link } from "react-router-dom";
 import { getRules, deleteRule, getHealth, deleteAllTransactions, getMe, updateMe, exportMe, deleteMe } from "../services/api";
 import { catInfo } from "../categories";
+import CatBadge from "../components/CatBadge";
+import Icon from "../components/Icon";
 
 function Settings() {
   const { user, logout } = useAuth();
@@ -67,7 +69,7 @@ function Settings() {
 
   return (
     <div className="page narrow">
-      <h1>⚙️ {t("settingsTitle")}</h1>
+      <h1>{t("settingsTitle")}</h1>
 
       <div className="box">
         <h3>{t("profile")}</h3>
@@ -93,7 +95,7 @@ function Settings() {
       </div>
 
       <div className="box">
-        <h3>🤖 {t("aiStatus")}</h3>
+        <h3>{t("aiStatus")}</h3>
         {aiOn === null ? (
           <p className="muted">{t("loading")}</p>
         ) : !aiOn ? (
@@ -113,27 +115,27 @@ function Settings() {
       </div>
 
       <div className="box">
-        <h3>🔒 Мои данные</h3>
+        <h3>Мои данные</h3>
         <p className="muted small">
           Файлы выписок не сохраняются. Описания операций хранятся зашифрованными.{" "}
           <Link to="/privacy">Политика конфиденциальности</Link>
           {me && me.consentAt && <> · согласие дано {String(me.consentAt).slice(0, 10)}</>}
         </p>
         <div className="btn-row">
-          <button className="ghost" onClick={download}>⬇ Скачать мои данные</button>
+          <button className="ghost" onClick={download}><Icon name="download" size={16} /> Скачать мои данные</button>
         </div>
       </div>
 
       <div className="box">
-        <h3>🏷️ {t("rules")}</h3>
+        <h3>{t("rules")}</h3>
         {rules.length === 0 && <p className="muted">{t("rulesEmpty")}</p>}
         {rules.map((r) => {
           const c = catInfo(r.category, lang);
           return (
             <div key={r.id} className="merchant">
               <span>«{r.pattern}»</span>
-              <span>→ {c.icon} {c.label}</span>
-              <button className="icon-btn" onClick={() => removeRule(r.id)}>✕</button>
+              <span className="with-badge"><CatBadge info={c} size={26} />{c.label}</span>
+              <button className="icon-btn" onClick={() => removeRule(r.id)} aria-label="Удалить правило"><Icon name="close" size={14} /></button>
             </div>
           );
         })}
@@ -149,7 +151,10 @@ function Settings() {
         ) : (
           <div className="box">
             <p>Аккаунт, все операции, цели и правила будут удалены без возможности восстановления. Введи пароль для подтверждения.</p>
-            <input type="password" value={delPassword} onChange={(e) => setDelPassword(e.target.value)} placeholder="Пароль" />
+            <label className="field" htmlFor="delete-password">
+              <span>Пароль</span>
+              <input id="delete-password" type="password" autoComplete="current-password" value={delPassword} onChange={(e) => setDelPassword(e.target.value)} />
+            </label>
             {delError && <p className="red small">{delError}</p>}
             <div className="btn-row">
               <button className="danger-btn" disabled={!delPassword} onClick={deleteAccount}>Удалить навсегда</button>
