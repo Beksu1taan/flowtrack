@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const crypto = require("crypto");
-const p = require("../lib/privacy");
+const p = require("../../lib/privacy");
 
 test("redactPII вырезает ФИО, ИИН, карты, счета, телефоны, email", () => {
   const text = `ВЫПИСКА по Kaspi Gold
@@ -16,7 +16,7 @@ test("redactPII вырезает ФИО, ИИН, карты, счета, тел�
   for (const leak of ["Айгерим Нурлановна", "990101400123", "4400 4301", "KZ12", "707 123", "aisha@mail.kz", "Иван Иванович", "*1234"]) {
     assert.ok(!out.includes(leak), "утечка: " + leak + "\n" + out);
   }
-  assert.match(out, /- 2 350,00 ₸ Покупка Yandex\.Go/); // операции остаются
+  assert.match(out, /- 2 350,00 ₸ Покупка Yandex\.Go/);
   assert.match(out, /- 15 000,00 ₸ Перевод \[ФИО\]/);
 });
 
@@ -36,10 +36,9 @@ test("Шифрование AES-256-GCM", () => {
   const enc = p.encrypt("Перевод Айгерим Б.");
   assert.ok(enc.startsWith("enc:v1:"));
   assert.ok(!enc.includes("Айгерим"));
-  assert.notStrictEqual(p.encrypt("x"), p.encrypt("x")); // разный IV
+  assert.notStrictEqual(p.encrypt("x"), p.encrypt("x"));
   assert.strictEqual(p.decrypt(enc), "Перевод Айгерим Б.");
   assert.strictEqual(p.decrypt("старая запись"), "старая запись");
-  // подмена шифротекста обнаруживается
   const buf = Buffer.from(enc.slice(7), "base64"); buf[buf.length - 1] ^= 1;
   assert.strictEqual(p.decrypt("enc:v1:" + buf.toString("base64")), "[не удалось расшифровать]");
   delete process.env.DATA_KEY;

@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const ai = require("../lib/ai");
-const { categorizeRows } = require("../lib/categorize");
+const ai = require("../../lib/ai");
+const { categorizeRows } = require("../../lib/categorize");
 
 test("extractJson достаёт JSON из ответа модели", () => {
   assert.deepStrictEqual(ai.extractJson('Вот: {"0":"food"} готово'), { 0: "food" });

@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { matchDictionary, merchantKey, matchUserRules } = require("../lib/categories");
-const { categorizeRows } = require("../lib/categorize");
+const { matchDictionary, merchantKey, matchUserRules } = require("../../lib/categories");
+const { categorizeRows } = require("../../lib/categorize");
 
 test("Словарь мерчантов", () => {
   const cases = {
@@ -40,7 +40,7 @@ test("Правила пользователя важнее словаря", asyn
 });
 
 test("Имена людей не уходят в AI", async () => {
-  const ai = require("../lib/ai");
+  const ai = require("../../lib/ai");
   const orig = ai.categorizeMerchants;
   const sent = [];
   ai.categorizeMerchants = async (list) => { sent.push(...list.map((m) => m.description)); return {}; };
@@ -53,7 +53,7 @@ test("Имена людей не уходят в AI", async () => {
     assert.deepStrictEqual(sent, ["Unknown Merchant 77"]);
     sent.length = 0;
     await categorizeRows([{ date: "2026-10-01", amount: 1, type: "expense", description: "Zzz Shop X1", operation: "" }], { useAi: false });
-    assert.deepStrictEqual(sent, []); // без согласия AI не вызывается
+    assert.deepStrictEqual(sent, []);
   } finally {
     ai.categorizeMerchants = orig;
   }

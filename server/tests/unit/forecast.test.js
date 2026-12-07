@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { computeInsights, templateMessage } = require("../lib/forecast");
+const { computeInsights, templateMessage } = require("../../lib/forecast");
 
 const pad = (n) => String(n).padStart(2, "0");
 const tx = (date, amount, type, category, description) => ({ date, amount, type, category, description });

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { parseKaspiText, parseGenericText, parseTable, parseCsv, parseAmount, parseDate } = require("../lib/parsers");
+const { parseKaspiText, parseGenericText, parseTable, parseCsv, parseAmount, parseDate } = require("../../lib/parsers");
 
 test("parseAmount: разные форматы", () => {
   assert.strictEqual(parseAmount("- 2 350,00 ₸"), -2350);
