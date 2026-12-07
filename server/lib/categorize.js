@@ -1,5 +1,3 @@
-// Определение категории для каждой операции.
-// Порядок: правила пользователя → тип операции банка → словарь → кэш AI → AI → «другое».
 
 const { merchantKey, matchDictionary, matchUserRules } = require("./categories");
 const ai = require("./ai");
@@ -14,20 +12,17 @@ function incomeCategory(text) {
 
 function operationHint(row) {
   const op = (row.operation || "").toLowerCase();
-  if (row.type === "income") return null; // доходы решаем отдельно
+  if (row.type === "income") return null;
   if (/сняти|снятия|cash|atm|банкомат/.test(op) || /банкомат|atm|снятие налич/i.test(row.description)) return "cash";
   if (/перевод/.test(op)) {
-    // перевод на Kaspi магазин / в кафе бывает — тогда пусть решит словарь
     return matchDictionary(row.description) ? null : "transfers";
   }
   return null;
 }
 
-// rows: [{date, amount, type, description, operation}]
-// opts: { rules: [{pattern, category}], cache: { get(keys) → {key:cat}, set({key:cat}) } }
 async function categorizeRows(rows, { rules = [], cache = null, useAi = true } = {}) {
   const out = rows.map((r) => ({ ...r, category: null, categorySource: null }));
-  const unknown = new Map(); // key → {key, description, type}
+  const unknown = new Map();
 
   for (const r of out) {
     const ruleCat = matchUserRules(r.description, rules);
@@ -47,7 +42,6 @@ async function categorizeRows(rows, { rules = [], cache = null, useAi = true } =
 
     if (/платеж|платёж/i.test(r.operation || "")) { r.category = "utilities"; r.categorySource = "dict"; continue; }
 
-    // Перевод человеку: имя не отправляем ни в AI, ни в общий кэш
     if (looksLikePerson(r.description)) { r.category = "transfers"; r.categorySource = "dict"; continue; }
 
     const key = merchantKey(r.description);

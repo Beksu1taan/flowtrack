@@ -1,5 +1,3 @@
-// Работа с Claude API. Если ключа нет или запрос упал — возвращаем null,
-// и приложение продолжает работать на словаре и шаблонных подсказках.
 
 const Anthropic = require("@anthropic-ai/sdk");
 const { EXPENSE_CATEGORIES, INCOME_CATEGORIES } = require("./categories");
@@ -44,14 +42,12 @@ function extractJson(text) {
   }
 }
 
-// merchants: [{ key, description, type }] → { key: category }
 async function categorizeMerchants(merchants) {
   if (!isEnabled() || !merchants.length) return {};
   const result = {};
   const BATCH = 80;
   for (let i = 0; i < merchants.length; i += BATCH) {
     const batch = merchants.slice(i, i + BATCH);
-    // В AI уходит только название мерчанта, без номеров карт, телефонов и ФИО
     const list = batch.map((m, idx) => `${idx}. [${m.type}] ${redactPII(m.description)}`).join("\n");
     try {
       const text = await ask(
@@ -80,10 +76,8 @@ Kaspi магазин/Wildberries — shopping; перевод человеку (
   return result;
 }
 
-// Достаёт операции из текста выписки неизвестного формата.
 async function extractTransactions(text) {
   if (!isEnabled() || !text) return null;
-  // Перед отправкой вырезаем ФИО, ИИН, номера карт и счетов, телефоны
   const lines = redactPII(text).split(/\r?\n/).filter((l) => l.trim());
   const CHUNK = 120;
   const all = [];
@@ -117,7 +111,6 @@ async function extractTransactions(text) {
     }));
 }
 
-// Короткий совет по уже посчитанным цифрам. Цифры считает сервер, AI только формулирует.
 async function coachMessage(stats, lang = "ru") {
   if (!isEnabled()) return null;
   try {

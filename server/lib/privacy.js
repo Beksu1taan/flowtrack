@@ -1,28 +1,16 @@
-// Защита персональных данных:
-// 1) вырезание ПД из текста перед отправкой во внешний AI;
-// 2) распознавание имён людей (переводы), чтобы не отправлять их в AI и общий кэш;
-// 3) шифрование описаний операций в базе (AES-256-GCM).
 
 const crypto = require("crypto");
 
-// ---------- 1. Вырезание персональных данных ----------
 
 const PII_PATTERNS = [
-  // Строки-реквизиты целиком: ФИО, ИИН, номер счёта и т.п.
   [/^.*(ФИО|Ф\.И\.О|Клиент|Владелец|Держатель|Получатель|Отправитель|Cardholder|Client|Name)\s*[:：].*$/gim, "[ДАННЫЕ КЛИЕНТА]"],
   [/^.*(ИИН|БИН|IIN|BIN|Удостоверени|паспорт|Дата рождения)\s*[:：№]?.*$/gim, "[ДОКУМЕНТ]"],
-  // IBAN Казахстана: KZ + 2 цифры + 16 символов (с пробелами или без)
   [/\bKZ\d{2}(?:\s?[A-Z0-9]{4}){4}\b/gi, "[СЧЁТ]"],
-  // Номера карт, в том числе маскированные: 4400 4301 **** 1234, *1234
   [/\b\d{4}[\s-]?(?:\d{2}|\*{2})[\d*]{2}[\s-]?[\d*]{4}[\s-]?\d{4}\b/g, "[КАРТА]"],
   [/\*{1,4}\s?\d{4}\b/g, "[КАРТА]"],
-  // ИИН/БИН: ровно 12 цифр
   [/\b\d{12}\b/g, "[ИИН]"],
-  // Телефоны: +7 707 123 45 67, 8(701)1234567
   [/(?:\+7|\b8)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}\b/g, "[ТЕЛЕФОН]"],
   [/[\w.+-]+@[\w-]+\.[\w.]+/g, "[EMAIL]"],
-  // Полное ФИО: Иванов Иван Иванович / Сейтказы Айгерим Нурлановна
-  // (\b не работает с кириллицей, поэтому границы через \p{L})
   [/(?<!\p{L})[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+\s+[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+\s+[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+(?:вич|вна|ұлы|қызы|улы|кызы)(?!\p{L})/gu, "[ФИО]"],
 ];
 
@@ -32,15 +20,12 @@ function redactPII(text) {
   return out;
 }
 
-// ---------- 2. Имена людей ----------
 
 const CAP = "[А-ЯЁӘҒҚҢӨҰҮҺІA-Z]";
 const LOW = "[а-яёәғқңөұүһіa-z]";
-// «Айгерим Б.», «Иванов И.И.», «Arman K.», «Сейтказы Айгерим», «Иванов Иван Иванович»
 const PERSON_RE = new RegExp(
   `^(?:${CAP}${LOW}+\\s+${CAP}\\.(?:\\s?${CAP}\\.)?|${CAP}${LOW}+\\s+${CAP}${LOW}+(?:\\s+${CAP}${LOW}+)?)$`
 );
-// Слова, по которым понятно, что это компания, а не человек
 const BUSINESS_WORDS = /(тоо|ип|ао|llp|ltd|shop|market|маркет|магазин|кафе|cafe|coffee|bank|банк|аптека|store|pay|go|eda|taxi|такси|сервис|service|клиник|салон|центр|mall|plaza|cinema|кино|ресторан|бар|club|клуб)/i;
 
 function looksLikePerson(description) {
@@ -49,17 +34,15 @@ function looksLikePerson(description) {
   return PERSON_RE.test(s);
 }
 
-// «Иванов Иван Иванович» → «Иван И.» (как показывает Kaspi), чтобы не хранить полное ФИО третьих лиц
 function shortenPersonName(description) {
   const s = String(description || "").trim().replace(/\s+/g, " ");
   if (!looksLikePerson(s)) return description;
   const parts = s.split(" ");
-  if (parts.length === 3) return `${parts[1]} ${parts[0][0]}.`; // Фамилия Имя Отчество
+  if (parts.length === 3) return `${parts[1]} ${parts[0][0]}.`;
   if (parts.length === 2 && parts[1].length > 2 && !parts[1].endsWith(".")) return `${parts[0]} ${parts[1][0]}.`;
   return s;
 }
 
-// ---------- 3. Шифрование ----------
 
 const PREFIX = "enc:v1:";
 let KEY = null;
@@ -94,7 +77,7 @@ function encrypt(text) {
 }
 
 function decrypt(value) {
-  if (typeof value !== "string" || !value.startsWith(PREFIX)) return value; // старые незашифрованные записи
+  if (typeof value !== "string" || !value.startsWith(PREFIX)) return value;
   if (!KEY) return "[зашифровано]";
   try {
     const buf = Buffer.from(value.slice(PREFIX.length), "base64");

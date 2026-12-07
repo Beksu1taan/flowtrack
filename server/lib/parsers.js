@@ -1,13 +1,8 @@
-// Разбор банковских выписок: Kaspi (PDF), Halyk и другие (PDF / CSV / Excel).
-// На выходе всегда массив строк одного вида:
-// { date: "YYYY-MM-DD", amount: 2350, type: "expense"|"income", description, operation }
 
 const pdfParse = require("pdf-parse/lib/pdf-parse.js");
 const ExcelJS = require("exceljs");
 
-// ---------- Общие помощники ----------
 
-// "- 2 350,00 ₸" → -2350 ; "1,234.50" → 1234.5 ; "1 234 567,89" → 1234567.89
 function parseAmount(raw) {
   if (raw === null || raw === undefined) return NaN;
   if (typeof raw === "number") return raw;
@@ -21,7 +16,6 @@ function parseAmount(raw) {
   const lastComma = s.lastIndexOf(",");
   const lastDot = s.lastIndexOf(".");
   if (lastComma > -1 && lastDot > -1) {
-    // десятичный разделитель — тот, что правее
     if (lastComma > lastDot) s = s.replace(/\./g, "").replace(",", ".");
     else s = s.replace(/,/g, "");
   } else if (lastComma > -1) {
@@ -35,7 +29,6 @@ function parseAmount(raw) {
 
 const pad = (n) => String(n).padStart(2, "0");
 
-// "05.09.24", "05.09.2024", "2024-09-05", "05/09/2024", Date → "2024-09-05"
 function parseDate(raw) {
   if (!raw) return null;
   if (raw instanceof Date && !isNaN(raw)) {
@@ -60,10 +53,6 @@ function cleanText(s) {
   return String(s || "").replace(/[  ]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-// ---------- Kaspi Gold (PDF) ----------
-// Строки вида: 05.09.24  - 2 350,00 ₸  Покупка  Yandex.Go
-// pdf-parse может отдать колонки и одной строкой, и каждую ячейку с новой строки,
-// поэтому ищем записи по всему тексту, а детали — до начала следующей записи.
 
 const KASPI_OPS = "Покупк[аи]|Перевод[ы]?|Пополнени[ея]|Сняти[ея]|Снятия|Разное|Платеж[и]?|Платёж|Оплат[аы]";
 const KASPI_ROW = new RegExp(
@@ -100,7 +89,6 @@ function parseKaspiText(text) {
   return rows;
 }
 
-// ---------- Универсальный построчный разбор PDF (Halyk и др.) ----------
 
 const AMOUNT_IN_LINE = /[+\-−–]?\s?\d{1,3}(?:[   ]\d{3})*(?:[.,]\d{2})|[+\-−–]?\s?\d+[.,]\d{2}/g;
 const INCOME_WORDS = /пополнен|зачислен|поступлен|возврат|кэшбэк|cashback|бонус|зарплат|salary|входящ|refund/i;
@@ -115,7 +103,6 @@ function parseGenericText(text) {
     if (!dm) continue;
     const date = parseDate(dm[1]);
     if (!date) continue;
-    // убираем все даты (часто их две: дата операции и дата обработки) и время
     const rest = line
       .replace(/\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2}/g, " ")
       .replace(/\b\d{1,2}:\d{2}(:\d{2})?\b/g, " ");
@@ -123,7 +110,6 @@ function parseGenericText(text) {
     if (!amounts.length) continue;
     const first = amounts[0];
     const description = cleanText(rest.slice(0, first.index).replace(/\b(KZT|USD|EUR|RUB)\b/g, ""));
-    // Сумма в валюте счёта обычно последняя ненулевая; знак берём из любой суммы
     const values = amounts.map((a) => parseAmount(a[0])).filter((v) => isFinite(v) && v !== 0);
     if (!values.length) continue;
     const signed = values.find((v) => v < 0);
@@ -148,12 +134,10 @@ function parseGenericText(text) {
       operation: "",
     });
   }
-  // confidence: доля строк, где тип определён явно
   const confidence = rows.length ? explicit / rows.length : 0;
   return { rows, confidence };
 }
 
-// ---------- Таблицы (CSV / Excel) ----------
 
 const COLS = {
   date: /^(дата|date|күні|дата операции|дата проведения|transaction date|posting date)/i,
@@ -183,7 +167,6 @@ function parseTable(table) {
   if (h === -1) return [];
   const header = table[h].map((c) => cleanText(c));
   const dateCol = pickCol(header, COLS.date);
-  // «Сумма в валюте счёта» точнее «суммы в валюте операции»
   let amountCol = header.findIndex((c) => /валюте сч/i.test(c));
   if (amountCol === -1) amountCol = pickCol(header, COLS.amount);
   const incomeCol = pickCol(header, COLS.income, [amountCol]);
@@ -208,7 +191,6 @@ function parseTable(table) {
     if (!isFinite(value) || value === 0) continue;
     const op = opCol > -1 && opCol !== descCol ? cleanText(r[opCol]) : "";
     let type = value < 0 ? "expense" : "income";
-    // Если в выписке все суммы без знака — смотрим на тип операции
     if (value > 0 && op && EXPENSE_WORDS.test(op) && !INCOME_WORDS.test(op)) type = "expense";
     rows.push({
       date,
@@ -268,8 +250,6 @@ async function parseXlsx(buffer) {
   return best;
 }
 
-// ---------- Точка входа ----------
-// Возвращает { bank, rows, text, needsAi }
 async function parseStatement(buffer, filename = "") {
   const name = filename.toLowerCase();
   const isPdf = name.endsWith(".pdf") || buffer.slice(0, 4).toString() === "%PDF";
@@ -290,7 +270,6 @@ async function parseStatement(buffer, filename = "") {
     return { bank: "excel", rows, text: "", needsAi: false };
   }
 
-  // CSV / TXT. Пробуем UTF-8, при «кракозябрах» — Windows-1251.
   let text = buffer.toString("utf8");
   if (text.includes("�")) text = new TextDecoder("windows-1251").decode(buffer);
   text = text.replace(/^﻿/, "");

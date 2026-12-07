@@ -5,7 +5,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test tests/*.test.js"
+    "db:setup": "node scripts/setup-db.js",
+    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:api": "node --test --test-concurrency=1 \"tests/api/*.test.js\""
   },
   "keywords": [],
   "author": "",
@@ -24,9 +27,12 @@
     "multer": "^2.5.0",
     "mysql2": "^3.22.3",
     "pdf-parse": "^1.1.1",
-    "smart-budget-planner": "file:.."
+    "swagger-ui-express": "^5.0.1"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
   }
 }
