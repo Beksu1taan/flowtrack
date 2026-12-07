@@ -16,25 +16,77 @@
 
 Цифры всегда считает сервер (`server/lib/forecast.js`), AI только формулирует совет. Без ключа API всё работает на словаре и шаблонных подсказках.
 
-## Структура
+## Архитектура
 
 ```
-src/                     фронтенд (React)
-  pages/Import.js        загрузка выписки, просмотр и правка категорий
-  pages/Dashboard.js     главная: AI-помощник, цель, категории
-  components/CoachCard   карточка AI-помощника
-  components/GoalCard    цель накопления
-server/                  бэкенд (Express + MySQL)
-  app.js                 все API-маршруты
-  db.js                  подключение и автоматическое обновление схемы БД
-  lib/parsers.js         разбор Kaspi / Halyk / CSV / Excel
-  lib/categories.js      категории и словарь мерчантов Казахстана
-  lib/categorize.js      определение категории
-  lib/forecast.js        прогноз и расчёт цели
-  lib/ai.js              запросы к Claude API
-  tests/                 тесты (npm test)
-samples/kaspi-demo.pdf   демо-выписка со сгенерированными данными
+Браузер (React)  ──HTTP/JSON + JWT──►  Express API  ──SQL──►  MySQL
+                                           │
+                                           └──► Claude API (только с согласия)
 ```
+
+Бэкенд разделён на слои: **routes → middleware/validators → controllers → services → repositories → MySQL**.
+
+```
+src/                         фронтенд (React)
+  services/api.js            все запросы к API, адрес из REACT_APP_API_URL
+  context/                   общее состояние: вход, операции, язык, тема
+  pages/                     экраны: вход, главная, импорт, операции, аналитика, прогноз, настройки
+  components/                переиспользуемые компоненты (TransactionForm, TxRow, GoalCard…)
+
+server/                      бэкенд (Express + MySQL)
+  server.js                  запуск: настройки → схема БД → сервер
+  app.js                     сборка приложения: helmet, cors, лимиты, Swagger, маршруты, ошибки
+  config/                    настройки из переменных окружения
+  routes/index.js            все маршруты API
+  middleware/                auth (JWT), лимиты запросов, загрузка файлов, обработка ошибок
+  validators/                проверка входных данных на сервере
+  controllers/               приём запроса и отправка ответа
+  services/                  бизнес-логика (импорт, прогноз, цели, пользователи)
+  repositories/              доступ к БД, только параметризованные запросы
+  db/                        пул соединений и создание/обновление схемы (миграции)
+  lib/                       парсеры выписок, категории, прогноз, шифрование, AI
+  docs/openapi.js            OpenAPI-спецификация (Swagger)
+  scripts/setup-db.js        создание базы и таблиц
+  tests/unit/                unit-тесты бизнес-логики
+  tests/api/                 API- и интеграционные тесты с тестовой БД
+```
+
+## База данных
+
+```
+users (1) ──< (N) transactions      FK user_id → users.id ON DELETE CASCADE
+users (1) ──< (N) category_rules    FK user_id → users.id ON DELETE CASCADE
+users (1) ─── (1) goals             FK user_id → users.id ON DELETE CASCADE
+merchant_cache                      общий кэш ответов AI по магазинам
+```
+
+| Таблица | Ключи и ограничения |
+|---|---|
+| users | PK id, UNIQUE email |
+| transactions | PK id, FK user_id, UNIQUE (user_id, hash), INDEX (user_id, date) |
+| goals | PK id, FK user_id, UNIQUE user_id |
+| category_rules | PK id, FK user_id, UNIQUE (user_id, pattern) |
+| merchant_cache | PK merchant_key |
+
+Схема создаётся и обновляется автоматически при запуске сервера или командой `npm run db:setup` (в папке `server`).
+
+## Документация API
+
+Swagger UI: **http://localhost:5000/api/docs** · спецификация: http://localhost:5000/api/openapi.json
+
+| Метод | Путь | Назначение |
+|---|---|---|
+| POST | /api/register, /api/login | регистрация и вход, возвращают JWT |
+| GET, PATCH, DELETE | /api/me | профиль, согласия, удаление аккаунта |
+| GET | /api/me/export | выгрузка всех своих данных |
+| GET, POST, DELETE | /api/transactions | список, создание, удаление всех |
+| GET, PUT, PATCH, DELETE | /api/transactions/:id | просмотр, полное изменение, смена категории, удаление |
+| POST | /api/import/preview, /api/import/commit | разбор выписки и сохранение |
+| GET, DELETE | /api/rules, /api/rules/:id | правила категорий |
+| GET, PUT, DELETE | /api/goal | цель накопления |
+| GET | /api/insights | прогноз до конца месяца |
+
+Коды ответов: 200, 201, 400 (валидация, с полем `details`), 401, 404 (нет или чужая запись), 409, 413, 422, 429, 500.
 
 ## Запуск локально
 
@@ -53,11 +105,11 @@ samples/kaspi-demo.pdf   демо-выписка со сгенерированн
    ```
 4. Зарегистрируйся и загрузи `samples/kaspi-demo.pdf` или свою выписку.
 
-## Переменные окружения (server/.env или Railway → Variables)
+## Переменные окружения (server/local-settings.txt или server/.env)
 
 | Переменная | Зачем |
 |---|---|
-| `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE` | доступ к БД (на Railway создаются автоматически) |
+| `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE` | доступ к локальной MySQL |
 | `JWT_SECRET` | **обязательно** длинная случайная строка, иначе после перезапуска всех разлогинит |
 | `DATA_KEY` | **обязательно в продакшене**: ключ шифрования (64 hex). Потеряешь — данные не расшифровать |
 | `ANTHROPIC_API_KEY` | ключ Claude API с console.anthropic.com. Необязательно |
@@ -67,11 +119,13 @@ samples/kaspi-demo.pdf   демо-выписка со сгенерированн
 
 Фронтенд берёт адрес API из `REACT_APP_API_URL` (`.env.production` / `.env.development`).
 
-## Деплой на Railway
+## Запуск одной командой
 
-- Сервис бэкенда: Root Directory = `server`, Start Command = `npm start`.
-- Добавь `JWT_SECRET` (и по желанию `ANTHROPIC_API_KEY`) в Variables.
-- Схема БД обновится сама при первом запуске.
+```bash
+npm run setup
+npm run dev
+```
+Сервер — http://localhost:5000, сайт — http://localhost:3000. На Windows можно запустить `start-flowtrack.bat`.
 
 ## Как выгрузить выписку из Kaspi
 
@@ -85,7 +139,7 @@ Kaspi.kz → Мой банк → Kaspi Gold → Выписка → выбери 
 | XSS | React экранирует весь вывод, нет `innerHTML`; сервер чистит управляющие символы и проверяет категории по белому списку; заголовки Helmet (CSP, nosniff) |
 | CSRF | Токен передаётся в заголовке `Authorization`, а не в cookie, поэтому чужой сайт не может отправить запрос от имени пользователя |
 | Brute Force | 10 неудачных входов на IP+email и 50 на IP за 15 минут, затем 429; одинаковое время ответа для существующих и несуществующих email |
-| JWT Theft | Срок жизни 1 день, алгоритм зафиксирован (HS256, `alg=none` отклоняется), HTTPS на Railway, HSTS |
+| JWT Theft | Срок жизни 1 день, алгоритм зафиксирован (HS256, `alg=none` отклоняется), HSTS (HTTPS включается на хостинге) |
 | Broken Access Control | Каждый запрос проверяет `user_id` владельца; чужие записи отдают 404 |
 | Insecure File Upload | Белый список расширений и MIME, проверка сигнатуры файла, лимит 15 МБ, файл хранится только в памяти и никогда не исполняется |
 | Data Leakage | Пароли — bcrypt; секреты только в переменных окружения; `.env` в `.gitignore`; номера карт не хранятся |
@@ -107,12 +161,25 @@ Kaspi.kz → Мой банк → Kaspi Gold → Выписка → выбери 
 | Политика | `/privacy` — **черновик**, заполнить реквизиты в [скобках] и согласовать с юристом |
 
 ### Перед запуском с реальными пользователями
-- **Хостинг базы в РК.** С 25.08.2026 персональные данные граждан РК должны храниться в базе/цифровом объекте на территории Казахстана (ст. 12 п. 2). Railway (США/ЕС) для продакшена не подходит — нужен дата-центр в РК (например, Yandex Cloud регион kz1, PS Cloud, QazCloud).
+- **Хостинг базы в РК.** С 25.08.2026 персональные данные граждан РК должны храниться в базе/цифровом объекте на территории Казахстана (ст. 12 п. 2). Нужен хостинг с дата-центром в РК (например, Yandex Cloud регион kz1, PS Cloud, QazCloud).
 - Утечки — уведомление уполномоченного органа в течение 1 рабочего дня.
 - Запросы пользователей — ответ в течение 3 рабочих дней.
 
 ## Тесты
 
 ```bash
-cd server && npm test
+cd server
+npm run test:unit    # unit-тесты: парсеры, категории, прогноз, шифрование (без БД)
+npm run test:api     # API-тесты: авторизация, CRUD, права доступа, импорт, цель (нужна запущенная MySQL)
+npm test             # всё вместе
 ```
+
+API-тесты работают с отдельной базой `flowtrack_test` (создаётся сама, имя можно поменять через `MYSQLDATABASE_TEST`). Рабочая база `flowtrack` не затрагивается.
+
+| Набор | Что проверяет |
+|---|---|
+| unit | разбор Kaspi/Halyk/CSV, словарь категорий, прогноз с регулярными платежами, шифрование, вырезание персональных данных |
+| api/auth | регистрация, вход, bcrypt-хеш, дубликат email, поддельный/просроченный токен, блокировка подбора пароля, удаление аккаунта каскадом |
+| api/transactions | CRUD, валидация, шифрование в БД, доступ к чужим операциям, правило «запомнить», foreign key |
+| api/import | разбор CSV, сохранение, защита от дублей, опасные и подделанные файлы |
+| api/goal-insights | цель, прогноз по данным из БД, Swagger, JSON-ошибка 404 |
