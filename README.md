@@ -1,226 +1,365 @@
-# FlowTrack — умный трекер бюджета с AI
+# FlowTrack — AI budget tracker for Kazakhstan
 
-Загружаешь выписку Kaspi / Halyk, и приложение само раскладывает траты по категориям, сравнивает месяцы, считает прогноз до конца месяца и следит за целью накопления.
+**Course:** Full Stack Development, Narxoz University, 2026
+**Team:** Beksultan Yersainov (individual project)
+**Repository:** https://github.com/Beksu1taan/flowtrack
 
-## Что умеет
+FlowTrack is a full stack web application for personal budgeting. A user uploads a bank statement (PDF, CSV or Excel). The system reads the transactions, assigns categories automatically, forecasts the rest of the month, tracks a savings goal and gives advice through an AI assistant. An administrator manages users and the shared merchant dictionary but never sees anyone's money.
 
-| Функция | Как работает |
-|---|---|
-| **Импорт выписок** | Kaspi Gold (PDF), Halyk и другие банки (PDF, CSV, Excel .xlsx). Повторная загрузка той же выписки не создаёт дублей |
-| **Автокатегории** | Yandex Go → Транспорт, Glovo → Кафе и доставка, Magnum → Продукты и т.д. Порядок: твои правила → словарь мерчантов КЗ → AI (Claude) для незнакомых |
-| **Обучение на правках** | Поменял категорию и отметил «запомнить» → дальше такой мерчант сразу попадает куда нужно, старые операции тоже обновляются |
-| **Цель** | «1 000 000 ₸ к 27.01.2027»: сколько откладывать в месяц, успеваешь ли, сколько будет к сроку |
-| **AI-помощник** | «В этом месяце ты потратил на 31% больше… к концу месяца останется… по цели ты в минусе на…» + лимит трат в день |
-| **AI-агент (чат)** | Страница «AI-помощник»: вопросы обычным языком («сколько я потратил на такси в ноябре?», «где сэкономить?»). Агент на Claude сам вызывает инструменты сервера — итоги за период, траты по категориям, топ магазинов, поиск операций, итоги по месяцам, прогноз и цель — и отвечает по реальным цифрам пользователя |
-| **Где сэкономить** | Сервер считает привычки (любимые места, сколько раз в месяц, средний чек) и остаток бюджета, а Claude с веб-поиском находит актуальные акции и промокоды в Алматы рядом с пользователем (геолокация браузера, округлённая до ~1 км). Ссылки, которых не было в результатах поиска, отбрасываются |
-| **Роли и админка** | Две роли: `user` ведёт свой бюджет, `admin` управляет сервисом — пользователи (поиск, фильтр, сортировка, страницы, роль, блокировка, удаление), общий словарь магазинов и агрегированная статистика. Админ **не видит** суммы, описания и цели пользователей |
-| **Аналитика** | Доходы/расходы по месяцам, категории с изменением к прошлому месяцу, топ мерчантов, динамика категорий |
-| **Прогноз** | График накопленных трат: этот месяц, прошлый и прогноз до конца месяца |
+---
 
-Цифры всегда считает сервер (`server/lib/forecast.js`), AI только формулирует совет. Без ключа API всё работает на словаре и шаблонных подсказках.
+## 1. Problem and target users
 
-## Архитектура
+**Problem.** Most people in Kazakhstan already have a bank statement, but it is just a long list of rows. Sorting hundreds of transactions by hand takes time, so people give up. A bank app shows what was spent, but not what will be left at the end of the month or whether a savings goal is realistic.
 
-```
-Браузер (React)  ──HTTP/JSON + JWT──►  Express API  ──SQL──►  MySQL
-                                           │
-                                           └──► Claude API (только с согласия)
-```
+**Target users.**
+- Students and young professionals (18–30) in Almaty who pay mostly by card and want to save for something specific.
+- People who don't want to keep a spreadsheet: the only manual step is uploading a file.
 
-Бэкенд разделён на слои: **routes → middleware/validators → controllers → services → repositories → MySQL**.
+## 2. Aim and objectives
 
-```
-src/                         фронтенд (React)
-  services/api.js            все запросы к API, адрес из REACT_APP_API_URL
-  context/                   общее состояние: вход, операции, язык, тема
-  pages/                     экраны: вход, главная, импорт, операции, аналитика, прогноз, настройки
-  components/                переиспользуемые компоненты (TransactionForm, TxRow, GoalCard…)
+**Aim:** turn a raw bank statement into a clear monthly plan in under a minute.
 
-server/                      бэкенд (Express + MySQL)
-  server.js                  запуск: настройки → схема БД → сервер
-  app.js                     сборка приложения: helmet, cors, лимиты, Swagger, маршруты, ошибки
-  config/                    настройки из переменных окружения
-  routes/index.js            все маршруты API
-  middleware/                auth (JWT), лимиты запросов, загрузка файлов, обработка ошибок
-  validators/                проверка входных данных на сервере
-  controllers/               приём запроса и отправка ответа
-  services/                  бизнес-логика (импорт, прогноз, цели, пользователи)
-  repositories/              доступ к БД, только параметризованные запросы
-  db/                        пул соединений и создание/обновление схемы (миграции)
-  lib/                       парсеры выписок, категории, прогноз, шифрование, AI
-  docs/openapi.js            OpenAPI-спецификация (Swagger)
-  scripts/setup-db.js        создание базы и таблиц
-  tests/unit/                unit-тесты бизнес-логики
-  tests/api/                 API- и интеграционные тесты с тестовой БД
-```
+**Objectives:**
+1. Import statements in PDF, CSV and Excel without duplicates.
+2. Categorise transactions automatically (user rules → merchant dictionary → AI) and learn from user corrections.
+3. Forecast the month-end balance and a safe daily spending limit.
+4. Track a savings goal with an estimated completion date.
+5. Answer questions about spending through an AI agent and suggest real discounts based on habits.
+6. Protect financial data: hashing, encryption, strict access control, consent for AI.
 
-## База данных
+## 3. Requirements
 
-```
-users (1) ──< (N) transactions      FK user_id → users.id ON DELETE CASCADE
-users (1) ──< (N) category_rules    FK user_id → users.id ON DELETE CASCADE
-users (1) ─── (1) goals             FK user_id → users.id ON DELETE CASCADE
-merchant_cache                      общий кэш ответов AI по магазинам
-```
+### Functional requirements
 
-| Таблица | Ключи и ограничения |
-|---|---|
-| users | PK id, UNIQUE email |
-| transactions | PK id, FK user_id, UNIQUE (user_id, hash), INDEX (user_id, date) |
-| goals | PK id, FK user_id, UNIQUE user_id |
-| category_rules | PK id, FK user_id, UNIQUE (user_id, pattern) |
-| merchant_cache | PK merchant_key |
-
-Схема создаётся и обновляется автоматически при запуске сервера или командой `npm run db:setup` (в папке `server`).
-
-## Документация API
-
-Swagger UI: **http://localhost:5000/api/docs** · спецификация: http://localhost:5000/api/openapi.json
-
-| Метод | Путь | Назначение |
+| ID | Requirement | Implementation |
 |---|---|---|
-| POST | /api/register, /api/login | регистрация и вход, возвращают JWT |
-| GET, PATCH, DELETE | /api/me | профиль, согласия, удаление аккаунта |
-| GET | /api/me/export | выгрузка всех своих данных |
-| GET, POST, DELETE | /api/transactions | список, создание, удаление всех |
-| GET, PUT, PATCH, DELETE | /api/transactions/:id | просмотр, полное изменение, смена категории, удаление |
-| POST | /api/import/preview, /api/import/commit | разбор выписки и сохранение |
-| GET, DELETE | /api/rules, /api/rules/:id | правила категорий |
-| GET, PUT, DELETE | /api/goal | цель накопления |
-| GET | /api/insights | прогноз до конца месяца |
-| POST | /api/assistant/chat | вопрос AI-агенту, ответ по данным пользователя |
-| POST | /api/assistant/deals | где сэкономить: скидки по привычкам и бюджету |
-| GET | /api/admin/stats | статистика сервиса (только admin) |
-| GET | /api/admin/users | пользователи: поиск, фильтр, сортировка, страницы (только admin) |
-| PATCH, DELETE | /api/admin/users/:id | роль, блокировка, удаление (только admin) |
-| GET, POST | /api/admin/merchants | общий словарь магазинов (только admin) |
-| PUT, DELETE | /api/admin/merchants/:key | изменить или удалить магазин (только admin) |
+| F1 | Registration, login, logout | JWT authentication, bcrypt passwords, logout clears the token |
+| F2 | Roles and permissions | `user` and `admin`; `/api/admin/*` is protected by `requireRole("admin")` |
+| F3 | CRUD for the main entity | Transactions: create, read, full update (PUT), category change (PATCH), delete |
+| F4 | Related data | `users` 1–N `transactions` and `category_rules`, 1–1 `goals`; foreign keys with `ON DELETE CASCADE` |
+| F5 | Search and filtering | Transactions: search, type/category/month filters. Admin: search, filters, sorting, pagination |
+| F6 | Validation | Client-side form validation plus server-side validators with field-level `details` |
+| F7 | States | Loading, empty, success, validation and error states on every page |
+| F8 | Administration | Admin panel: service statistics, user management, merchant dictionary |
 
-Коды ответов: 200, 201, 400 (валидация, с полем `details`), 401, 404 (нет или чужая запись), 409, 413, 422, 429, 500.
+### Non-functional requirements
 
-## Запуск локально
-
-1. MySQL: создай пустую базу `flowtrack`. Таблицы сервер создаст сам. Старая база тоже подойдёт: недостающие колонки добавятся, данные останутся.
-2. Бэкенд:
-   ```bash
-   cd server
-   cp .env.example .env      # заполни доступ к БД и JWT_SECRET
-   npm install
-   npm run dev               # http://localhost:5000
-   ```
-3. Фронтенд (в корне проекта):
-   ```bash
-   npm install
-   npm start                 # http://localhost:3000
-   ```
-4. Зарегистрируйся и загрузи `samples/kaspi-demo.pdf` или свою выписку.
-
-## Переменные окружения (server/local-settings.txt или server/.env)
-
-| Переменная | Зачем |
+| Area | Requirement |
 |---|---|
-| `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE` | доступ к локальной MySQL |
-| `JWT_SECRET` | **обязательно** длинная случайная строка, иначе после перезапуска всех разлогинит |
-| `DATA_KEY` | **обязательно в продакшене**: ключ шифрования (64 hex). Потеряешь — данные не расшифровать |
-| `ANTHROPIC_API_KEY` | ключ Claude API с console.anthropic.com. Нужен для AI-агента и AI-категорий, без него всё остальное работает |
-| `AI_MODEL_FAST`, `AI_MODEL` | модели для категорий/советов и для разбора незнакомых PDF (по умолчанию `claude-haiku-5-5` и `claude-sonnet-5-5`) |
-| `ADMIN_EMAILS` | email через запятую: при запуске сервера эти пользователи получают роль admin |
-| `APP_TZ` | часовой пояс, по умолчанию `Asia/Almaty` |
-| `CORS_ORIGIN` | адрес фронтенда, например `https://flowtrack.vercel.app` |
+| Security | Hashed passwords, parameterised SQL, rate limits, Helmet headers, AES-256-GCM encryption of transaction descriptions |
+| Privacy | Admin cannot see amounts, descriptions or goals of users; AI only with separate consent; personal data removed before sending to AI |
+| Accuracy | All money is calculated by server code, never by the language model |
+| Usability | Responsive layout (desktop and mobile), keyboard navigation, labels for every form control, RU/EN interface, dark/light theme |
+| Performance | Index on `(user_id, date)`, AI answers cached, statements parsed in memory |
+| Maintainability | Layered backend, reusable React components, 84 automated tests |
 
-Фронтенд берёт адрес API из `REACT_APP_API_URL` (`.env.production` / `.env.development`).
+## 4. User roles
 
-## Запуск одной командой
+| Role | Can do | Cannot do |
+|---|---|---|
+| **Guest** | Register, log in, read the privacy policy | Anything else |
+| **User** | Import statements, manage own transactions, set a goal, see analytics and forecast, use the AI assistant and "Where to save", export or delete own data | See other users' data, open the admin panel |
+| **Admin** | Everything a user can do with own data, plus: service statistics, search/filter/sort users, change roles, block/unblock, delete accounts, edit the shared merchant dictionary | See other users' amounts, descriptions, goals or statements (by design) |
+
+## 5. Main use cases
+
+1. **Import a statement.** User uploads a PDF → server parses it in memory → preview with suggested categories → user fixes a category ("remember" creates a rule) → saves. Duplicates are skipped.
+2. **Check the month.** Dashboard shows the projected month-end balance, safe daily limit, goal progress and where the money goes.
+3. **Edit a transaction.** User opens a transaction, changes amount, category or date and saves; the list and forecast reload from the server.
+4. **Ask the AI assistant.** "How much did I spend on taxis in November?" → the agent calls server tools and answers with exact numbers.
+5. **Find savings.** "Find deals nearby" → server builds a habit profile (favourite places, frequency, average check) and budget → Claude searches the web for current Almaty deals and returns three tips with sources.
+6. **Administer the service.** Admin finds a user, blocks a spam account (the token stops working immediately) or fixes a wrong merchant category for everyone.
+
+## 6. Technologies and why
+
+| Layer | Technology | Why |
+|---|---|---|
+| Frontend | React 19, React Router 7 | Component-based SPA, large ecosystem |
+| Charts | Recharts | Declarative React charts |
+| Backend | Node.js, Express 5 | Same language as the frontend, simple middleware model for layers |
+| Database | MySQL 8 + mysql2 | Relational data with strict keys and foreign keys; parameterised queries |
+| Auth | bcryptjs, jsonwebtoken | Standard password hashing and stateless tokens |
+| Security | Helmet, express-rate-limit, Node crypto (AES-256-GCM) | Secure headers, brute-force protection, encryption at rest |
+| Files | Multer, pdf-parse, ExcelJS | Upload in memory, read PDF and XLSX statements |
+| AI | Claude API (Anthropic SDK) | Tool use for the agent, built-in web search for deals |
+| Docs | OpenAPI 3 + Swagger UI | Interactive API documentation |
+| Tests | node:test, Supertest | Built-in test runner; real HTTP tests against a test database |
+
+## 7. System architecture
+
+```mermaid
+flowchart LR
+  subgraph Client["Presentation — React SPA :3000"]
+    P[Pages] --> C[Components]
+    P --> X[Contexts: auth, transactions, language, theme]
+    X --> S[services/api.js]
+  end
+
+  subgraph Server["Application — Express API :5000"]
+    R[routes] --> M[middleware: auth, roles, rate limits, upload]
+    M --> V[validators]
+    V --> CT[controllers]
+    CT --> SV[services]
+    SV --> RP[repositories]
+    SV --> L[lib: parsers, forecast, habits, privacy, AI]
+    E[central error handler]
+  end
+
+  DB[(MySQL 8)]
+  AI[[Claude API — only with consent]]
+
+  S -- "HTTP JSON + JWT" --> R
+  RP -- "parameterised SQL" --> DB
+  L -- "redacted data" --> AI
+```
+
+### Modules
+
+| Module | Location | Responsibility |
+|---|---|---|
+| Auth | `server/middleware/auth.js`, `services/authService.js` | Register, login, JWT check, blocked accounts, roles |
+| Transactions | `controllers/transactionController.js`, `services/transactionService.js` | CRUD, encryption of descriptions, category rules |
+| Import | `services/importService.js`, `lib/parsers.js` | Parse PDF/CSV/XLSX, preview, deduplicate by hash |
+| Categorisation | `lib/categorize.js`, `lib/categories.js` | User rules → merchant dictionary → AI |
+| Forecast | `lib/forecast.js`, `services/insightsService.js` | Recurring payments, one-off purchases, daily rate, goal ETA |
+| AI agent | `services/assistantService.js`, `lib/assistantTools.js` | Chat with 6 server tools; numbers come only from tools |
+| Where to save | `services/savingsService.js`, `lib/habits.js` | Habit profile + web search for deals, links verified |
+| Admin | `controllers/adminController.js`, `services/adminService.js`, `repositories/adminRepository.js` | Statistics, users, merchant dictionary |
+| Privacy | `lib/privacy.js` | AES-256-GCM, PII redaction, name shortening |
+| Frontend | `src/pages`, `src/components`, `src/context`, `src/services/api.js` | Screens, reusable UI, state, single API client |
+
+### Project structure
+
+```
+src/                      React frontend
+  pages/                  Login, Register, Dashboard, Import, Transactions, TransactionDetail,
+                          Analytics, Forecast, Assistant, Admin, Settings, Privacy
+  components/             TransactionForm, TxRow, SavingsCard, GoalCard, Header, Icon, ...
+  context/                AuthContext, TransactionsContext, LanguageContext, ThemeContext
+  services/api.js         all API calls, base URL from REACT_APP_API_URL
+server/
+  routes/ middleware/ validators/ controllers/ services/ repositories/
+  db/                     connection pool + schema migrations
+  lib/                    parsers, forecast, habits, privacy, AI
+  docs/openapi.js         Swagger specification
+  scripts/                setup-db.js, seed.js, make-admin.js
+  tests/unit, tests/api   automated tests
+```
+
+## 8. Data model (ER diagram)
+
+```mermaid
+erDiagram
+  USERS ||--o{ TRANSACTIONS : owns
+  USERS ||--o| GOALS : sets
+  USERS ||--o{ CATEGORY_RULES : creates
+
+  USERS {
+    int id PK
+    varchar name "NOT NULL"
+    varchar email "UNIQUE NOT NULL"
+    varchar password "bcrypt hash"
+    varchar role "user or admin"
+    timestamp blocked_at "NULL means active"
+    tinyint ai_consent
+    timestamp consent_at
+    varchar privacy_version
+    timestamp created_at
+  }
+  TRANSACTIONS {
+    int id PK
+    int user_id FK "NOT NULL, cascade"
+    decimal amount "NOT NULL"
+    varchar type "income or expense"
+    varchar category "NOT NULL"
+    date date
+    text description "AES-256-GCM encrypted"
+    varchar source "manual, import, seed"
+    varchar hash "UNIQUE with user_id"
+    timestamp created_at
+    timestamp updated_at
+  }
+  GOALS {
+    int id PK
+    int user_id FK "UNIQUE, cascade"
+    varchar title
+    decimal target_amount
+    decimal start_amount
+    date start_date
+    date deadline
+  }
+  CATEGORY_RULES {
+    int id PK
+    int user_id FK "cascade"
+    varchar pattern "UNIQUE with user_id"
+    varchar category
+  }
+  MERCHANT_CACHE {
+    varchar merchant_key PK
+    varchar category
+    timestamp created_at
+  }
+```
+
+| Table | Keys, constraints, indexes |
+|---|---|
+| users | PK `id`, UNIQUE `email` |
+| transactions | PK `id`, FK `user_id`, UNIQUE (`user_id`, `hash`), INDEX (`user_id`, `date`) |
+| goals | PK `id`, FK + UNIQUE `user_id` |
+| category_rules | PK `id`, FK `user_id`, UNIQUE (`user_id`, `pattern`) |
+| merchant_cache | PK `merchant_key` (shared dictionary managed by the admin) |
+
+The schema is created and migrated automatically on server start (`server/db/schema.js`): missing columns, indexes and foreign keys are added; orphan rows are removed first.
+
+## 9. API documentation
+
+Swagger UI: **http://localhost:5000/api/docs** · OpenAPI JSON: http://localhost:5000/api/openapi.json
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | /api/register, /api/login | public | Sign up / log in, returns JWT |
+| GET, PATCH, DELETE | /api/me | user | Profile, consents, delete own account |
+| GET | /api/me/export | user | Export all own data |
+| GET, POST, DELETE | /api/transactions | user | List, create, delete all |
+| GET, PUT, PATCH, DELETE | /api/transactions/:id | user | Read, full update, change category, delete |
+| POST | /api/import/preview, /api/import/commit | user | Parse a statement, save selected rows |
+| GET, DELETE | /api/rules, /api/rules/:id | user | Category rules |
+| GET, PUT, DELETE | /api/goal | user | Savings goal |
+| GET | /api/insights | user | Month forecast and tip |
+| POST | /api/assistant/chat | user + AI consent | AI agent answer based on user data |
+| POST | /api/assistant/deals | user + AI consent | "Where to save": deals based on habits |
+| GET | /api/admin/stats | admin | Aggregated service statistics |
+| GET | /api/admin/users | admin | Search, filter, sort, paginate users |
+| PATCH, DELETE | /api/admin/users/:id | admin | Change role, block/unblock, delete |
+| GET, POST | /api/admin/merchants | admin | Merchant dictionary: list / add |
+| PUT, DELETE | /api/admin/merchants/:key | admin | Change category / remove |
+
+**Response format.** Success: JSON resource. Error: `{ "error": "message", "details": { "field": "message" } }`.
+**Status codes:** 200, 201, 204, 400 (validation), 401 (no or expired token), 403 (wrong role or blocked), 404, 409, 413, 422, 429, 500 (no stack traces are returned).
+
+## 10. Running locally
+
+**Requirements:** Node.js 20+, MySQL 8.
 
 ```bash
-npm run setup
-npm run dev
+git clone https://github.com/Beksu1taan/flowtrack.git
+cd flowtrack
+npm run setup                 # installs frontend and backend packages
 ```
-Сервер — http://localhost:5000, сайт — http://localhost:3000. На Windows можно запустить `start-flowtrack.bat`.
 
-## Как выгрузить выписку из Kaspi
+Create `server/local-settings.txt` (or `server/.env`, see `server/.env.example`):
 
-Kaspi.kz → Мой банк → Kaspi Gold → Выписка → выбери период → Отправить/Скачать PDF.
+```
+MYSQLHOST=localhost
+MYSQLPORT=3306
+MYSQLUSER=root
+MYSQLPASSWORD=your_password
+MYSQLDATABASE=flowtrack
+JWT_SECRET=any_long_random_string
+DATA_KEY=64_hex_characters
+```
 
-## Безопасность
-
-| Угроза | Защита в проекте |
-|---|---|
-| SQL Injection | Только параметризованные запросы (`?`-плейсхолдеры mysql2), без склейки строк |
-| XSS | React экранирует весь вывод, нет `innerHTML`; сервер чистит управляющие символы и проверяет категории по белому списку; заголовки Helmet (CSP, nosniff) |
-| CSRF | Токен передаётся в заголовке `Authorization`, а не в cookie, поэтому чужой сайт не может отправить запрос от имени пользователя |
-| Brute Force | 10 неудачных входов на IP+email и 50 на IP за 15 минут, затем 429; одинаковое время ответа для существующих и несуществующих email |
-| JWT Theft | Срок жизни 1 день, алгоритм зафиксирован (HS256, `alg=none` отклоняется), HSTS (HTTPS включается на хостинге) |
-| Broken Access Control | Каждый запрос проверяет `user_id` владельца; чужие записи отдают 404 |
-| Insecure File Upload | Белый список расширений и MIME, проверка сигнатуры файла, лимит 15 МБ, файл хранится только в памяти и никогда не исполняется |
-| Data Leakage | Пароли — bcrypt; секреты только в переменных окружения; `.env` в `.gitignore`; номера карт не хранятся |
-| Session Hijacking | Серверных сессий и cookie нет; токен подписан и истекает |
-| Спам | Общий лимит 600 запросов / 15 мин на IP, 60 записей в минуту на пользователя, 10 регистраций в час на IP |
-
-Пароль: минимум 8 символов, буквы и цифры.
-
-## Персональные данные
-
-| Мера | Как сделано |
-|---|---|
-| Файл выписки | Читается в памяти и не сохраняется; в базу попадают только операции |
-| Шифрование | Описания операций — AES-256-GCM (`DATA_KEY`), старые записи шифруются при запуске |
-| AI | Только с отдельного согласия пользователя (трансграничная передача, ст. 16 и ст. 8 п. 4 Закона РК № 94-V). Перед отправкой вырезаются ФИО, ИИН, карты, IBAN, телефоны, email; имена получателей переводов в AI не уходят |
-| Третьи лица | Полные ФИО получателей сокращаются до «Имя Ф.» |
-| Согласие | Чекбокс при регистрации, в базе хранятся дата и версия политики; при новой версии политики пользователь подтверждает заново |
-| Права пользователя | Выгрузка всех данных (JSON), полное удаление аккаунта, отзыв согласия на AI — в настройках |
-| Политика | `/privacy` — **черновик**, заполнить реквизиты в [скобках] и согласовать с юристом |
-
-### Перед запуском с реальными пользователями
-- **Хостинг базы в РК.** С 25.08.2026 персональные данные граждан РК должны храниться в базе/цифровом объекте на территории Казахстана (ст. 12 п. 2). Нужен хостинг с дата-центром в РК (например, Yandex Cloud регион kz1, PS Cloud, QazCloud).
-- Утечки — уведомление уполномоченного органа в течение 1 рабочего дня.
-- Запросы пользователей — ответ в течение 3 рабочих дней.
-
-## Тесты
+Create the database and demo data, then start everything:
 
 ```bash
 cd server
-npm run test:unit    # unit-тесты: парсеры, категории, прогноз, шифрование (без БД)
-npm run test:api     # API-тесты: авторизация, CRUD, права доступа, импорт, цель (нужна запущенная MySQL)
-npm test             # всё вместе
+npm run db:setup              # creates database "flowtrack" and all tables
+npm run db:seed               # demo accounts, 3 months of transactions, goal, merchant dictionary
+cd ..
+npm run dev                   # API http://localhost:5000, website http://localhost:3000
 ```
 
-API-тесты работают с отдельной базой `flowtrack_test` (создаётся сама, имя можно поменять через `MYSQLDATABASE_TEST`). Рабочая база `flowtrack` не затрагивается.
+On Windows you can also run `start-flowtrack.bat`.
 
-| Набор | Что проверяет |
+### Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE` | yes | Database connection |
+| `JWT_SECRET` | yes | Token signing key (random if missing in development, required in production) |
+| `DATA_KEY` | production | 64 hex characters, key for AES-256-GCM encryption of descriptions |
+| `ANTHROPIC_API_KEY` | no | Enables AI categories, the AI assistant and "Where to save". Without it the app works on the built-in dictionary and templates |
+| `AI_MODEL_FAST`, `AI_MODEL` | no | Model names (default `claude-haiku-5-5`, `claude-sonnet-5-5`) |
+| `ADMIN_EMAILS` | no | Comma-separated emails promoted to admin on server start |
+| `APP_TZ` | no | Time zone, default `Asia/Almaty` |
+| `CORS_ORIGIN` | no | Allowed frontend origin |
+| `MYSQLDATABASE_TEST` | no | Test database name, default `flowtrack_test` |
+| `REACT_APP_API_URL` | frontend | API base URL (`.env.development`, `.env.production`) |
+
+Secrets live only in `server/local-settings.txt` / `.env`; both are in `.gitignore`.
+
+### Make an existing account admin
+
+```bash
+cd server
+npm run admin -- your@email.kz
+```
+
+Then log out and log in again — "Administration" appears in the menu.
+
+## 11. Test accounts
+
+Created by `npm run db:seed`:
+
+| Role | Email | Password | Data |
+|---|---|---|---|
+| Admin | `admin@flowtrack.kz` | `Demo12345` | Access to the admin panel |
+| User | `user@flowtrack.kz` | `Demo12345` | 3 months of transactions, goal "MacBook", AI enabled |
+
+**Production URL:** not deployed online — the course requires a local deployment (section 5.8). Run locally as described above.
+
+## 12. Tests
+
+```bash
+cd server
+npm test              # all tests
+npm run test:unit     # unit tests, no database needed
+npm run test:api      # API / integration tests, MySQL must be running
+```
+
+API tests use a separate database `flowtrack_test` (created automatically); the working database is not touched.
+
+### Results (14.12.2026)
+
+| Suite | Tests | Result | What it checks |
+|---|---|---|---|
+| Unit | 36 | ✅ pass | Statement parsers, merchant categories, forecast with recurring payments, encryption, PII redaction, AI agent tools, habit profile, parsing of AI answers |
+| api/auth | 9 | ✅ pass | Register, bcrypt hash, duplicate email 409, login, forged / expired / `alg=none` tokens, brute force 429, cascade delete |
+| api/transactions | 10 | ✅ pass | CRUD, PUT, validation, encryption in DB, access to other users' rows (404), remember rule, foreign key |
+| api/import | 6 | ✅ pass | CSV import, duplicates, unsafe and fake files |
+| api/goal-insights | 6 | ✅ pass | Goal CRUD, forecast from DB data, Swagger, JSON 404 |
+| api/admin | 9 | ✅ pass | 403 for users, admin sees no amounts, filters / sort / pages, block closes login and token, cannot demote self, merchant CRUD |
+| api/assistant | 8 | ✅ pass | Auth, validation, 503 without key, 403 without consent, tool call, AI failure 502, deals with verified links, cache |
+| **Total** | **84** | **84 passed, 0 failed** | |
+
+**Critical user scenario (checked manually in the browser):** log in → add a transaction on the dashboard → it appears in the list and the forecast updates → log in as admin → block a user → that user loses access immediately.
+
+## 13. Security
+
+| Threat | Protection |
 |---|---|
-| unit | разбор Kaspi/Halyk/CSV, словарь категорий, прогноз с регулярными платежами, шифрование, вырезание персональных данных |
-| api/auth | регистрация, вход, bcrypt-хеш, дубликат email, поддельный/просроченный токен, блокировка подбора пароля, удаление аккаунта каскадом |
-| api/transactions | CRUD, валидация, шифрование в БД, доступ к чужим операциям, правило «запомнить», foreign key |
-| api/import | разбор CSV, сохранение, защита от дублей, опасные и подделанные файлы |
-| api/goal-insights | цель, прогноз по данным из БД, Swagger, JSON-ошибка 404 |
-| api/admin | роли: 403 для user, админ не видит суммы, фильтры и страницы, блокировка закрывает вход и токен, нельзя понизить себя, CRUD словаря магазинов |
-| api/assistant | AI-агент: авторизация, проверка сообщений, 503 без ключа, 403 без согласия, вызов инструмента и ответ, 502 при сбое AI |
-| unit/assistantTools | инструменты агента: итоги, категории, поиск, топ магазинов, месяцы, прогноз, скрытие ФИО |
+| SQL injection | Only parameterised queries (`?` placeholders), no string concatenation |
+| XSS | React escapes output, no `innerHTML`; Helmet CSP and `nosniff` |
+| CSRF | The token is sent in the `Authorization` header, not in cookies |
+| Brute force | 10 failed logins per IP+email and 50 per IP in 15 min → 429; constant-time response for unknown emails |
+| Token theft | 1-day expiry, HS256 fixed, `alg=none` rejected; blocked users rejected on every request |
+| Broken access control | Every query is scoped by `user_id`; admin routes require the `admin` role; the admin has no route to user finances |
+| File upload | Extension + MIME whitelist, file signature check, 15 MB limit, kept in memory only |
+| Data leakage | bcrypt passwords, AES-256-GCM descriptions, secrets only in env files, no card numbers stored |
+| AI privacy | Separate consent; names, IIN, card / account numbers, phones and emails are removed before sending |
 
-## Как устроен AI-агент
+## 14. Known limitations and future work
 
-```
-пользователь → POST /api/assistant/chat → assistantService
-  → Claude (claude-haiku-5-5) получает вопрос и список инструментов
-  → модель просит вызвать инструмент, например spending_by_category {from, to}
-  → сервер считает ответ по операциям пользователя (server/lib/assistantTools.js)
-  → результат уходит обратно в модель → повтор до 6 шагов → готовый ответ
-```
+- **Not deployed online.** For a public launch, Kazakhstan's personal data law requires storing data on servers in Kazakhstan — the next step is a local cloud with HTTPS.
+- **Bank formats.** The parser is tuned for common statement layouts; more real statements are needed for testing.
+- **AI features need an API key** and internet; without them the app falls back to the dictionary and templates.
+- **Deals search** depends on what is published online; links are verified against search results, but offers can expire.
+- **End-to-end tests** are run manually in the browser; an automated Playwright suite is planned.
+- **Future:** mobile version, reminders before recurring payments, shared family budgets.
 
-- Модель не обучается на данных: «знания» агента — это системные инструкции и инструменты, которые возвращают точные цифры из базы.
-- Цифры считает сервер, модель их только объясняет.
-- Перед отправкой ФИО сокращаются, номера карт, счетов, ИИН и телефоны вырезаются.
-- Агент работает только при `ANTHROPIC_API_KEY` на сервере и включённом согласии на AI в настройках пользователя.
-- «Где сэкономить» (`server/services/savingsService.js`): привычки считает `server/lib/habits.js`, Claude ищет акции встроенным веб-поиском (до 3 поисков), результат кешируется на 6 часов, не больше 8 поисков в день.
-- Ограничения: 10 вопросов в минуту и 40 в час на пользователя, до 20 последних сообщений в истории, до 2000 символов в сообщении.
+## 15. Contribution
 
-## Как назначить администратора
-
-1. Зарегистрируйся на сайте обычным пользователем.
-2. Выполни в папке `server`:
-   ```bash
-   npm run admin -- твой@email.kz
-   ```
-   или добавь `ADMIN_EMAILS=твой@email.kz` в `server/local-settings.txt` и перезапусти сервер.
-3. Выйди и войди снова — в меню появится «Администрирование».
+| Member | Contribution |
+|---|---|
+| Beksultan Yersainov | Whole project: idea and requirements, UI design, React frontend, Express API, MySQL schema, AI agent and deals search, admin panel, security, tests, documentation, presentation |
