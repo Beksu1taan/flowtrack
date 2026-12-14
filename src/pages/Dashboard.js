@@ -1,38 +1,32 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTx } from "../context/TransactionsContext";
 import { useLang } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
 import { catInfo, money, monthLabel, todayISO } from "../categories";
-import GoalCard from "../components/GoalCard";
 import QuickAdd from "../components/QuickAdd";
 import TxRow from "../components/TxRow";
 import CatBadge from "../components/CatBadge";
 import Icon from "../components/Icon";
+import SavingsCard from "../components/SavingsCard";
 
 function Dashboard() {
   const { transactions, loading, deleteTx, insights } = useTx();
   const { t, lang } = useLang();
   const { user } = useAuth();
+  const [adding, setAdding] = useState(false);
 
-  const month = (insights && insights.stats.month) || todayISO().slice(0, 7);
-
-  const monthTx = useMemo(() => transactions.filter((tx) => tx.date && tx.date.startsWith(month)), [transactions, month]);
-
-  const totals = useMemo(() => {
-    let income = 0;
-    let expense = 0;
-    monthTx.forEach((tx) => (tx.type === "income" ? (income += tx.amount) : (expense += tx.amount)));
-    return { income, expense };
-  }, [monthTx]);
+  const s = insights && insights.stats;
+  const month = (s && s.month) || todayISO().slice(0, 7);
 
   const byCategory = useMemo(() => {
     const map = {};
-    monthTx.filter((tx) => tx.type === "expense").forEach((tx) => (map[tx.category] = (map[tx.category] || 0) + tx.amount));
+    transactions
+      .filter((tx) => tx.type === "expense" && tx.date && tx.date.startsWith(month))
+      .forEach((tx) => (map[tx.category] = (map[tx.category] || 0) + tx.amount));
     return Object.entries(map).sort((a, b) => b[1] - a[1]);
-  }, [monthTx]);
-
-  const maxCat = byCategory.length ? byCategory[0][1] : 1;
+  }, [transactions, month]);
+  const catTotal = byCategory.reduce((sum, [, v]) => sum + v, 0) || 1;
 
   if (!loading && transactions.length === 0) {
     return (
@@ -44,104 +38,103 @@ function Dashboard() {
           <p className="muted">{t("emptyText")}</p>
           <Link className="btn" to="/import">{t("uploadStatement")}</Link>
         </div>
-        <div className="grid2">
-          <GoalCard />
-          <QuickAdd />
-        </div>
+        <QuickAdd />
       </div>
     );
   }
 
+  const goal = s && s.goal;
+
   return (
     <div className="page">
       <div className="page-head">
-        <h1>{t("welcome", { name: user.name })}</h1>
-        <span className="muted">{monthLabel(month, lang, true)}</span>
+        <div>
+          <h1>{t("welcome", { name: user.name })}</h1>
+          <span className="muted">{monthLabel(month, lang, true)}</span>
+        </div>
+        <button type="button" className="ghost" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
+          <Icon name={adding ? "close" : "plus"} size={16} /> {t("addTx")}
+        </button>
       </div>
 
-      <section className="hero-panel">
-        <div className="hero-main">
-          <span className="hero-label">{t("projectedLeft")}</span>
-          <div className={`hero-figure ${insights && insights.stats.projectedLeftover < 0 ? "is-negative" : ""}`}>
-            {insights ? money(insights.stats.projectedLeftover) : "…"}
+      {adding && <QuickAdd />}
+
+      <section className="pulse-panel">
+        <div className="pulse-main">
+          <span className="pulse-label">{t("projectedLeft")}</span>
+          <div className={`pulse-figure ${s && s.projectedLeftover < 0 ? "is-negative" : ""}`}>
+            {s ? money(s.projectedLeftover) : "…"}
           </div>
-          {insights && (
-            <p className="hero-note">
-              {insights.aiMessage && <Icon name="spark" size={16} className="hero-note-icon" />}
-              {insights.aiMessage || insights.message}
-            </p>
-          )}
-          {insights && insights.stats.hasData && (
-            <p className="hero-basis">
-              {insights.stats.historyMonths >= 1 ? t("forecastBasis", { n: insights.stats.historyMonths }) : t("forecastBasisLow")}
-              {insights.stats.upcomingExpenseTotal > 0 && (
-                <> · {t("upcomingTitle").toLowerCase()}: {money(insights.stats.upcomingExpenseTotal)}</>
+          {s && (
+            <p className="pulse-note">
+              {t("spentSoFar", { sum: money(s.spentMTD) })}
+              {s.changePct !== null && s.changePct !== undefined && Math.abs(s.changePct) >= 1 && (
+                <span className={s.changePct > 0 ? "red" : "green"}>
+                  {" "}{t(s.changePct > 0 ? "moreThanLast" : "lessThanLast", { n: Math.abs(s.changePct) })}
+                </span>
               )}
             </p>
           )}
         </div>
-        <dl className="hero-stats">
+        <div className="pulse-side">
           <div>
-            <dt>{t("incomeMonth")}</dt>
-            <dd>{money(totals.income)}</dd>
+            <span className="pulse-label">{t("dailyLimit")}</span>
+            <b>{s ? (s.dailyLimit > 0 ? money(s.dailyLimit) : t("limitUsed")) : "…"}</b>
+            <small>{t("daysLeftN", { n: s ? s.daysLeft : "…" })}</small>
           </div>
           <div>
-            <dt>{t("expenseMonth")}</dt>
-            <dd>{money(totals.expense)}</dd>
-            {insights && insights.stats.changePct !== null && (
-              <small className={insights.stats.changePct > 0 ? "red" : "green"}>
-                {insights.stats.changePct > 0 ? "+" : "−"}{Math.abs(insights.stats.changePct)}% {t("everydayVsLast")}
-              </small>
+            <span className="pulse-label">{goal ? goal.title : t("goal")}</span>
+            {goal ? (
+              <>
+                <b>{Math.round(goal.progressPct)}%</b>
+                <div className="pulse-track" aria-hidden="true"><div style={{ width: `${goal.progressPct}%` }} /></div>
+                <small className={["at_risk", "off_track", "overdue"].includes(goal.status) ? "red" : "green"}>
+                  {t(`goalShort_${goal.status}`)}
+                </small>
+              </>
+            ) : (
+              <Link to="/forecast" className="small">{t("setGoal")}</Link>
             )}
           </div>
-          <div>
-            <dt>{t("monthBalance")}</dt>
-            <dd>{money(totals.income - totals.expense)}</dd>
-          </div>
-          <div>
-            <dt>{t("dailyLimit")}</dt>
-            <dd>{insights ? (insights.stats.dailyLimit > 0 ? money(insights.stats.dailyLimit) : t("limitUsed")) : "…"}</dd>
-            <small className="muted-on-dark">{insights && insights.stats.goal ? t("dailyWithGoal") : t("dailyNoGoal")}</small>
-          </div>
-        </dl>
+        </div>
       </section>
 
-      <div className="grid2">
-        <GoalCard />
+      <SavingsCard />
 
+      <div className="grid2">
         <div className="box">
-          <h3>{t("byCategoryMonth")}</h3>
-          {byCategory.length === 0 && <p className="muted">{t("noData")}</p>}
+          <div className="coach-head">
+            <h3>{t("whereMoneyGoes")}</h3>
+            <Link className="link" to="/analytics">{t("more")}</Link>
+          </div>
+          {byCategory.length === 0 && <p className="muted">{t("noExpensesMonth")}</p>}
           <div className="cat-bars">
-            {byCategory.slice(0, 7).map(([id, sum]) => {
+            {byCategory.slice(0, 5).map(([id, sum]) => {
               const c = catInfo(id, lang);
               return (
                 <div key={id} className="cat-bar">
                   <div className="cat-bar-label">
                     <span className="with-badge"><CatBadge info={c} size={26} />{c.label}</span>
-                    <b>{money(sum)}</b>
+                    <b>{money(sum)} <span className="muted small">{Math.round((sum / catTotal) * 100)}%</span></b>
                   </div>
                   <div className="cat-bar-track">
-                    <div style={{ width: `${(sum / maxCat) * 100}%`, background: c.color }} />
+                    <div style={{ width: `${(sum / byCategory[0][1]) * 100}%`, background: c.color }} />
                   </div>
                 </div>
               );
             })}
           </div>
         </div>
-      </div>
 
-      <div className="grid2">
         <div className="box">
           <div className="coach-head">
             <h3>{t("recent")}</h3>
             <Link className="link" to="/transactions">{t("showAll")}</Link>
           </div>
-          {transactions.slice(0, 8).map((tx) => (
+          {transactions.slice(0, 5).map((tx) => (
             <TxRow key={tx.id} tx={tx} onDelete={deleteTx} />
           ))}
         </div>
-        <QuickAdd />
       </div>
     </div>
   );

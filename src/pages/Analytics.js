@@ -3,19 +3,7 @@ import { useTx } from "../context/TransactionsContext";
 import { useLang } from "../context/LanguageContext";
 import { catInfo, money, monthLabel } from "../categories";
 import CatBadge from "../components/CatBadge";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  PieChart,
-  Pie,
-  Cell,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  Legend,
-} from "recharts";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 
 const short = (v) => (Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `${Math.round(v / 1e3)}k` : v);
 
@@ -28,11 +16,16 @@ function Analytics() {
     () => [...new Set(transactions.map((tx) => tx.date && tx.date.slice(0, 7)).filter(Boolean))].sort(),
     [transactions]
   );
+  const expenseMonths = useMemo(
+    () => [...new Set(transactions.filter((tx) => tx.type === "expense" && tx.date).map((tx) => tx.date.slice(0, 7)))].sort(),
+    [transactions]
+  );
   const months = range ? allMonths.slice(-range) : allMonths;
+
   const [selMonth, setSelMonth] = useState(null);
   useEffect(() => {
-    if (allMonths.length && (!selMonth || !allMonths.includes(selMonth))) setSelMonth(allMonths[allMonths.length - 1]);
-  }, [allMonths, selMonth]);
+    if (expenseMonths.length && (!selMonth || !expenseMonths.includes(selMonth))) setSelMonth(expenseMonths[expenseMonths.length - 1]);
+  }, [expenseMonths, selMonth]);
 
   const monthly = useMemo(() => {
     const map = Object.fromEntries(months.map((m) => [m, { key: m, month: monthLabel(m, lang), income: 0, expense: 0 }]));
@@ -47,22 +40,10 @@ function Analytics() {
     const n = monthly.length || 1;
     const inc = monthly.reduce((s, m) => s + m.income, 0);
     const exp = monthly.reduce((s, m) => s + m.expense, 0);
-    let days = 0;
-    months.forEach((m) => {
-      const [y, mm] = m.split("-").map(Number);
-      const now = new Date();
-      const isCurrent = y === now.getFullYear() && mm === now.getMonth() + 1;
-      days += isCurrent ? now.getDate() : new Date(y, mm, 0).getDate();
-    });
-    return {
-      avgIncome: inc / n,
-      avgExpense: exp / n,
-      savingsRate: inc > 0 ? ((inc - exp) / inc) * 100 : 0,
-      avgDay: days ? exp / days : 0,
-    };
-  }, [monthly, months]);
+    return { avgIncome: inc / n, avgExpense: exp / n, saved: inc - exp, rate: inc > 0 ? ((inc - exp) / inc) * 100 : 0 };
+  }, [monthly]);
 
-  const prevMonth = selMonth ? allMonths[allMonths.indexOf(selMonth) - 1] : null;
+  const prevMonth = selMonth ? expenseMonths[expenseMonths.indexOf(selMonth) - 1] : null;
   const categories = useMemo(() => {
     if (!selMonth) return [];
     const cur = {};
@@ -74,15 +55,10 @@ function Analytics() {
     });
     const total = Object.values(cur).reduce((s, v) => s + v, 0) || 1;
     return Object.entries(cur)
-      .map(([id, value]) => ({
-        id,
-        ...catInfo(id, lang),
-        value,
-        share: (value / total) * 100,
-        change: prev[id] ? ((value - prev[id]) / prev[id]) * 100 : null,
-      }))
+      .map(([id, value]) => ({ id, ...catInfo(id, lang), value, share: (value / total) * 100, change: prev[id] ? ((value - prev[id]) / prev[id]) * 100 : null }))
       .sort((a, b) => b.value - a.value);
   }, [transactions, selMonth, prevMonth, lang]);
+  const monthTotal = categories.reduce((s, c) => s + c.value, 0);
 
   const merchants = useMemo(() => {
     if (!selMonth) return [];
@@ -94,29 +70,13 @@ function Analytics() {
       map[k].sum += tx.amount;
       map[k].count += 1;
     });
-    return Object.values(map).sort((a, b) => b.sum - a.sum).slice(0, 8);
+    return Object.values(map).sort((a, b) => b.sum - a.sum).slice(0, 5);
   }, [transactions, selMonth]);
 
-  const topIds = useMemo(() => {
-    const total = {};
-    transactions.forEach((tx) => {
-      const m = tx.date && tx.date.slice(0, 7);
-      if (tx.type === "expense" && months.includes(m)) total[tx.category] = (total[tx.category] || 0) + tx.amount;
-    });
-    return Object.entries(total).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => id);
-  }, [transactions, months]);
-  const trend = useMemo(() => {
-    const map = Object.fromEntries(months.map((m) => [m, { month: monthLabel(m, lang) }]));
-    transactions.forEach((tx) => {
-      const m = tx.date && tx.date.slice(0, 7);
-      if (tx.type === "expense" && map[m] && topIds.includes(tx.category)) {
-        map[m][tx.category] = (map[m][tx.category] || 0) + tx.amount;
-      }
-    });
-    return months.map((m) => map[m]);
-  }, [transactions, months, topIds, lang]);
-
-  const tooltipStyle = { contentStyle: { background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--text)" } };
+  const tooltipStyle = {
+    contentStyle: { background: "var(--surface)", border: "1px solid var(--line-strong)", borderRadius: 10, color: "var(--text)" },
+    cursor: { fill: "rgba(194,164,109,0.08)" },
+  };
 
   if (!transactions.length) {
     return (
@@ -140,74 +100,73 @@ function Analytics() {
         </div>
       </div>
 
-      <div className="cards">
-        <div className="card"><h3>{t("avgExpense")}</h3><p className="red">{money(kpi.avgExpense)}</p></div>
-        <div className="card"><h3>{t("avgIncome")}</h3><p className="green">{money(kpi.avgIncome)}</p></div>
-        <div className="card"><h3>{t("savingsRate")}</h3><p className={kpi.savingsRate < 0 ? "red" : "blue"}>{Math.round(kpi.savingsRate)}%</p></div>
-        <div className="card"><h3>{t("avgDay")}</h3><p>{money(kpi.avgDay)}</p></div>
-      </div>
+      <section className="pulse-panel analytics-pulse">
+        <div className="pulse-main">
+          <span className="pulse-label">{kpi.saved >= 0 ? t("savedInPeriod") : t("overspentInPeriod")}</span>
+          <div className={`pulse-figure ${kpi.saved < 0 ? "is-negative" : ""}`}>{money(Math.abs(kpi.saved))}</div>
+          <p className="pulse-note">{t("savingsRateLine", { n: Math.round(kpi.rate) })}</p>
+        </div>
+        <div className="pulse-side">
+          <div>
+            <span className="pulse-label">{t("avgIncome")}</span>
+            <b className="green">{money(kpi.avgIncome)}</b>
+          </div>
+          <div>
+            <span className="pulse-label">{t("avgExpense")}</span>
+            <b>{money(kpi.avgExpense)}</b>
+          </div>
+        </div>
+      </section>
 
       <div className="box">
         <h3>{t("incomeVsExpense")}</h3>
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={monthly} barGap={4}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+        <div className="legend-inline">
+          <span><i style={{ background: "#7DC4A5" }} />{t("income")}</span>
+          <span><i style={{ background: "#C2A46D" }} />{t("expense")}</span>
+        </div>
+        <ResponsiveContainer width="100%" height={260}>
+          <BarChart data={monthly} barGap={6} barCategoryGap="28%">
+            <CartesianGrid stroke="var(--line)" vertical={false} />
             <XAxis dataKey="month" stroke="var(--muted)" tickLine={false} axisLine={false} />
-            <YAxis stroke="var(--muted)" tickLine={false} axisLine={false} tickFormatter={short} width={48} />
+            <YAxis stroke="var(--muted)" tickLine={false} axisLine={false} tickFormatter={short} width={44} />
             <Tooltip formatter={(v) => money(v)} {...tooltipStyle} />
-            <Legend />
-            <Bar dataKey="income" name={t("income")} fill="#7DC4A5" radius={[4, 4, 0, 0]} maxBarSize={28} />
-            <Bar dataKey="expense" name={t("expense")} fill="#C2A46D" radius={[4, 4, 0, 0]} maxBarSize={28} />
+            <Bar dataKey="income" name={t("income")} fill="#7DC4A5" radius={[6, 6, 0, 0]} maxBarSize={34} />
+            <Bar dataKey="expense" name={t("expense")} fill="#C2A46D" radius={[6, 6, 0, 0]} maxBarSize={34} />
           </BarChart>
         </ResponsiveContainer>
       </div>
 
       <div className="box">
-        <div className="coach-head">
-          <h3>{t("categoriesFor")}</h3>
-          <select className="compact" aria-label={t("categoriesFor")} value={selMonth || ""} onChange={(e) => setSelMonth(e.target.value)}>
-            {[...allMonths].reverse().map((m) => (
-              <option key={m} value={m}>{monthLabel(m, lang, true)}</option>
-            ))}
-          </select>
-        </div>
-        <div className="grid2 tight">
-          <ResponsiveContainer width="100%" height={280}>
-            <PieChart>
-              <Pie data={categories} dataKey="value" nameKey="label" innerRadius={70} outerRadius={115} paddingAngle={2}>
-                {categories.map((c) => (
-                  <Cell key={c.id} fill={c.color} stroke="none" />
-                ))}
-              </Pie>
-              <Tooltip formatter={(v) => money(v)} {...tooltipStyle} />
-            </PieChart>
-          </ResponsiveContainer>
-          <table className="tx-table">
-            <thead>
-              <tr>
-                <th>{t("category")}</th>
-                <th className="num">{t("amount")}</th>
-                <th className="num">{t("share")}</th>
-                <th className="num">{t("change")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {categories.map((c) => (
-                <tr key={c.id}>
-                  <td><span className="dot" style={{ background: c.color }} />{c.label}</td>
-                  <td className="num nowrap">{money(c.value)}</td>
-                  <td className="num">{Math.round(c.share)}%</td>
-                  <td className={`num ${c.change > 0 ? "red" : "green"}`}>
-                    {c.change === null ? "—" : `${c.change > 0 ? "+" : ""}${Math.round(c.change)}%`}
-                  </td>
-                </tr>
+        <div className="split-head">
+          <div>
+            <h3>{t("whereMoneyWent")}</h3>
+            {selMonth && <p className="muted small">{t("spentTotal", { sum: money(monthTotal) })}</p>}
+          </div>
+          {expenseMonths.length > 0 && (
+            <select className="compact" aria-label={t("month")} value={selMonth || ""} onChange={(e) => setSelMonth(e.target.value)}>
+              {[...expenseMonths].reverse().map((m) => (
+                <option key={m} value={m}>{monthLabel(m, lang, true)}</option>
               ))}
-            </tbody>
-          </table>
+            </select>
+          )}
+        </div>
+        {!categories.length && <p className="muted">{t("noExpensesMonth")}</p>}
+        <div className="spend-list">
+          {categories.map((c) => (
+            <div key={c.id} className="spend-row">
+              <span className="with-badge"><CatBadge info={c} size={30} />{c.label}</span>
+              <div className="spend-track" aria-hidden="true"><div style={{ width: `${c.share}%`, background: c.color }} /></div>
+              <span className="spend-share">{Math.round(c.share)}%</span>
+              <b className="spend-sum">{money(c.value)}</b>
+              <span className={`spend-change ${c.change > 0 ? "red" : "green"}`}>
+                {c.change === null || Math.abs(c.change) < 1 ? "" : `${c.change > 0 ? "↑" : "↓"} ${Math.abs(Math.round(c.change))}%`}
+              </span>
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="grid2">
+      {merchants.length > 0 && (
         <div className="box">
           <h3>{t("topMerchants")}</h3>
           {merchants.map((m) => {
@@ -221,23 +180,7 @@ function Analytics() {
             );
           })}
         </div>
-        <div className="box">
-          <h3>{t("categoryTrend")}</h3>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={trend}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="month" stroke="var(--muted)" tickLine={false} axisLine={false} />
-              <YAxis stroke="var(--muted)" tickLine={false} axisLine={false} tickFormatter={short} width={48} />
-              <Tooltip formatter={(v) => money(v)} {...tooltipStyle} />
-              <Legend />
-              {topIds.map((id) => {
-                const c = catInfo(id, lang);
-                return <Bar key={id} dataKey={id} name={c.label} stackId="a" fill={c.color} />;
-              })}
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
