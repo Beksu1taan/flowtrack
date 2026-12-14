@@ -1,7 +1,7 @@
 # FlowTrack — AI budget tracker for Kazakhstan
 
 **Course:** Full Stack Development, Narxoz University, 2026
-**Team:** Beksultan Yersainov (individual project)
+**Team:** Beksultan Ersainov (individual project)
 **Repository:** https://github.com/Beksu1taan/flowtrack
 
 FlowTrack is a full stack web application for personal budgeting. A user uploads a bank statement (PDF, CSV or Excel). The system reads the transactions, assigns categories automatically, forecasts the rest of the month, tracks a savings goal and gives advice through an AI assistant. An administrator manages users and the shared merchant dictionary but never sees anyone's money.
@@ -362,4 +362,4 @@ API tests use a separate database `flowtrack_test` (created automatically); the 
 
 | Member | Contribution |
 |---|---|
-| Beksultan Yersainov | Whole project: idea and requirements, UI design, React frontend, Express API, MySQL schema, AI agent and deals search, admin panel, security, tests, documentation, presentation |
+| Beksultan Ersainov | Whole project: idea and requirements, UI design, React frontend, Express API, MySQL schema, AI agent and deals search, admin panel, security, tests, documentation, presentation |
