@@ -132,4 +132,28 @@ async function coachMessage(stats, lang = "ru") {
   }
 }
 
-module.exports = { isEnabled, categorizeMerchants, extractTransactions, coachMessage, extractJson };
+async function converse({ system, messages, tools, maxTokens = 1024 }) {
+  const c = getClient();
+  if (!c) return null;
+  return c.messages.create({ model: FAST_MODEL, max_tokens: maxTokens, system, messages, ...(tools && tools.length ? { tools } : {}) });
+}
+
+async function search({ messages, maxTokens = 4000, localized = true }) {
+  const c = getClient();
+  if (!c) throw new Error("AI disabled");
+  return c.messages.create({
+    model: FAST_MODEL,
+    max_tokens: maxTokens,
+    messages,
+    tools: [
+      {
+        type: "web_search_20250305",
+        name: "web_search",
+        max_uses: 3,
+        ...(localized ? { user_location: { type: "approximate", city: "Almaty", timezone: "Asia/Almaty" } } : {}),
+      },
+    ],
+  });
+}
+
+module.exports = { isEnabled, categorizeMerchants, extractTransactions, coachMessage, extractJson, converse, search };
