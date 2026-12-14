@@ -11,6 +11,7 @@ const NAV = [
   ["/transactions", "transactions", "transactions"],
   ["/analytics", "analytics", "analytics"],
   ["/forecast", "forecast", "forecast"],
+  ["/assistant", "spark", "assistant"],
   ["/settings", "settings", "settings"],
 ];
 
@@ -38,6 +39,12 @@ function Header() {
             <span className="nav-label">{t(key)}</span>
           </NavLink>
         ))}
+        {user && user.role === "admin" && (
+          <NavLink to="/admin">
+            <Icon name="shield" />
+            <span className="nav-label">{t("admin")}</span>
+          </NavLink>
+        )}
       </nav>
 
       <div className="sidebar-foot">

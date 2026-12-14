@@ -1,6 +1,6 @@
 const pool = require("../db/pool");
 
-const PUBLIC_FIELDS = "id, name, email, ai_consent, consent_at, privacy_version, created_at";
+const PUBLIC_FIELDS = "id, name, email, role, blocked_at, ai_consent, consent_at, privacy_version, created_at";
 
 async function findById(id) {
   const [rows] = await pool.query(`SELECT ${PUBLIC_FIELDS} FROM users WHERE id = ?`, [id]);
@@ -25,6 +25,16 @@ async function emailExists(email) {
 async function exists(id) {
   const [rows] = await pool.query("SELECT id FROM users WHERE id = ?", [id]);
   return rows.length > 0;
+}
+
+async function findAccess(id) {
+  const [rows] = await pool.query("SELECT id, role, blocked_at FROM users WHERE id = ?", [id]);
+  return rows[0] || null;
+}
+
+async function setRoleByEmail(email, role) {
+  const [result] = await pool.query("UPDATE users SET role = ? WHERE LOWER(email) = ?", [role, email.toLowerCase()]);
+  return result.affectedRows > 0;
 }
 
 async function create({ name, email, passwordHash, privacyVersion, aiConsent }) {
@@ -53,6 +63,8 @@ async function remove(id) {
 }
 
 module.exports = {
+  findAccess,
+  setRoleByEmail,
   findById,
   findByEmailWithPassword,
   findPasswordHash,

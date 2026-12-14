@@ -54,4 +54,12 @@ const importLimiter = rateLimit({
   message: message("Слишком много загрузок, попробуй чуть позже"),
 });
 
-module.exports = { apiLimiter, loginLimiter, loginIpLimiter, registerLimiter, writeLimiter, importLimiter };
+const assistantLimiter = rateLimit({
+  ...common,
+  windowMs: 60 * 1000,
+  limit: 10,
+  keyGenerator: (req) => `a${req.userId || ipKey(req)}`,
+  message: message("Слишком много вопросов подряд, подожди минуту"),
+});
+
+module.exports = { assistantLimiter, apiLimiter, loginLimiter, loginIpLimiter, registerLimiter, writeLimiter, importLimiter };

@@ -1,5 +1,5 @@
 const { Router } = require("express");
-const { requireAuth } = require("../middleware/auth");
+const { requireAuth, requireRole } = require("../middleware/auth");
 const { validate } = require("../validators");
 const { statementFile } = require("../middleware/upload");
 const limits = require("../middleware/rateLimits");
@@ -9,6 +9,8 @@ const authValidator = require("../validators/authValidator");
 const transactionValidator = require("../validators/transactionValidator");
 const goalValidator = require("../validators/goalValidator");
 const importValidator = require("../validators/importValidator");
+const assistantValidator = require("../validators/assistantValidator");
+const adminValidator = require("../validators/adminValidator");
 
 const meta = require("../controllers/metaController");
 const authController = require("../controllers/authController");
@@ -18,6 +20,8 @@ const importController = require("../controllers/importController");
 const rules = require("../controllers/ruleController");
 const goal = require("../controllers/goalController");
 const insights = require("../controllers/insightsController");
+const assistant = require("../controllers/assistantController");
+const admin = require("../controllers/adminController");
 
 const h = asyncHandler;
 const router = Router();
@@ -54,5 +58,18 @@ router.put("/goal", limits.writeLimiter, validate(goalValidator.goal), h(goal.sa
 router.delete("/goal", h(goal.remove));
 
 router.get("/insights", h(insights.get));
+
+router.post("/assistant/chat", limits.assistantLimiter, validate(assistantValidator.chat), h(assistant.chat));
+router.post("/assistant/deals", limits.assistantLimiter, validate(assistantValidator.deals), h(assistant.deals));
+
+const adminOnly = requireRole("admin");
+router.get("/admin/stats", adminOnly, h(admin.stats));
+router.get("/admin/users", adminOnly, validate(adminValidator.userList, "query"), h(admin.listUsers));
+router.patch("/admin/users/:id", adminOnly, limits.writeLimiter, validate(adminValidator.userUpdate), h(admin.updateUser));
+router.delete("/admin/users/:id", adminOnly, limits.writeLimiter, h(admin.removeUser));
+router.get("/admin/merchants", adminOnly, validate(adminValidator.merchantList, "query"), h(admin.listMerchants));
+router.post("/admin/merchants", adminOnly, limits.writeLimiter, validate(adminValidator.merchant), h(admin.createMerchant));
+router.put("/admin/merchants/:key", adminOnly, limits.writeLimiter, validate(adminValidator.merchant), h(admin.updateMerchant));
+router.delete("/admin/merchants/:key", adminOnly, limits.writeLimiter, h(admin.removeMerchant));
 
 module.exports = router;

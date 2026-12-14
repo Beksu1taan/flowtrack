@@ -14,6 +14,8 @@ import TransactionDetail from "./pages/TransactionDetail";
 import Analytics from "./pages/Analytics";
 import ForecastPage from "./pages/ForecastPage";
 import Settings from "./pages/Settings";
+import Assistant from "./pages/Assistant";
+import Admin from "./pages/Admin";
 import NotFound from "./pages/NotFound";
 import Privacy from "./pages/Privacy";
 
@@ -45,6 +47,8 @@ function App() {
           <Route path="/transaction/:id" element={<TransactionDetail />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/forecast" element={<ForecastPage />} />
+          <Route path="/assistant" element={<Assistant />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/login" element={<Navigate to="/app" replace />} />

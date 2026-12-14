@@ -26,7 +26,7 @@ async function request(path, { method = "GET", body, form } = {}) {
   }
 
   const data = await res.json().catch(() => null);
-  if (res.status === 401 && token) {
+  if (token && (res.status === 401 || (res.status === 403 && data && /заблокирован/i.test(data.error || "")))) {
     window.dispatchEvent(new Event("auth:expired"));
   }
   if (!res.ok) {
@@ -68,3 +68,20 @@ export const deleteGoal = () => request("/goal", { method: "DELETE" });
 
 export const getInsights = (lang = "ru") => request(`/insights?lang=${lang}`);
 export const getHealth = () => request("/health");
+
+export const askAssistant = (messages, lang) => request("/assistant/chat", { method: "POST", body: { messages, lang } });
+export const findDeals = (body) => request("/assistant/deals", { method: "POST", body });
+
+const qs = (params) => {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""));
+  const str = q.toString();
+  return str ? `?${str}` : "";
+};
+export const adminStats = () => request("/admin/stats");
+export const adminUsers = (params = {}) => request(`/admin/users${qs(params)}`);
+export const adminUpdateUser = (id, data) => request(`/admin/users/${id}`, { method: "PATCH", body: data });
+export const adminDeleteUser = (id) => request(`/admin/users/${id}`, { method: "DELETE" });
+export const adminMerchants = (params = {}) => request(`/admin/merchants${qs(params)}`);
+export const adminAddMerchant = (data) => request("/admin/merchants", { method: "POST", body: data });
+export const adminUpdateMerchant = (key, category) => request(`/admin/merchants/${encodeURIComponent(key)}`, { method: "PUT", body: { category } });
+export const adminDeleteMerchant = (key) => request(`/admin/merchants/${encodeURIComponent(key)}`, { method: "DELETE" });

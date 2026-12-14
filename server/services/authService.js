@@ -7,7 +7,7 @@ const AppError = require("../utils/AppError");
 const DUMMY_HASH = bcrypt.hashSync("dummy-password-for-timing", 10);
 const BCRYPT_ROUNDS = 10;
 
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, aiConsent: Boolean(u.ai_consent) });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role === "admin" ? "admin" : "user", aiConsent: Boolean(u.ai_consent) });
 
 function signToken(userId) {
   return jwt.sign({ id: userId }, config.jwtSecret, { expiresIn: config.jwtExpires, algorithm: "HS256" });
@@ -35,6 +35,7 @@ async function login({ email, password }) {
     await userRepository.updatePassword(user.id, await bcrypt.hash(password, BCRYPT_ROUNDS));
   }
   if (!ok) throw AppError.unauthorized("Неверный email или пароль");
+  if (user.blocked_at) throw new AppError(403, "Аккаунт заблокирован. Напиши в поддержку");
   return { token: signToken(user.id), user: publicUser(user) };
 }
 

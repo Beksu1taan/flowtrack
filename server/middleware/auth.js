@@ -16,12 +16,22 @@ async function requireAuth(req, res, next) {
       throw AppError.unauthorized("Сессия истекла, войди заново");
     }
 
-    if (!(await userRepository.exists(payload.id))) throw AppError.unauthorized("Аккаунт не найден");
-    req.userId = payload.id;
+    const user = await userRepository.findAccess(payload.id);
+    if (!user) throw AppError.unauthorized("Аккаунт не найден");
+    if (user.blocked_at) throw new AppError(403, "Аккаунт заблокирован. Напиши в поддержку");
+    req.userId = user.id;
+    req.userRole = user.role === "admin" ? "admin" : "user";
     next();
   } catch (err) {
     next(err);
   }
 }
 
-module.exports = { requireAuth };
+function requireRole(role) {
+  return (req, res, next) => {
+    if (req.userRole !== role) return next(new AppError(403, "Недостаточно прав"));
+    next();
+  };
+}
+
+module.exports = { requireAuth, requireRole };

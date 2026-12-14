@@ -65,6 +65,8 @@ async function initSchema() {
     consent_at: "TIMESTAMP NULL",
     privacy_version: "VARCHAR(20) NULL",
     ai_consent: "TINYINT(1) NOT NULL DEFAULT 0",
+    role: "VARCHAR(10) NOT NULL DEFAULT 'user'",
+    blocked_at: "TIMESTAMP NULL",
   });
 
   await addColumns("transactions", {

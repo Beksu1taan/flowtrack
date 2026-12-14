@@ -30,6 +30,8 @@ module.exports = {
     { name: "Rules" },
     { name: "Goal" },
     { name: "Insights" },
+    { name: "Assistant" },
+    { name: "Admin", description: "Только для роли admin. Админ не видит суммы и описания операций пользователей" },
   ],
   components: {
     securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } },
@@ -48,6 +50,7 @@ module.exports = {
           id: { type: "integer", example: 1 },
           name: { type: "string", example: "Бексултан" },
           email: { type: "string", format: "email" },
+          role: { type: "string", enum: ["user", "admin"] },
           aiConsent: { type: "boolean" },
         },
       },
@@ -152,6 +155,49 @@ module.exports = {
           message: { type: "string" },
           aiMessage: { type: "string", nullable: true },
           aiEnabled: { type: "boolean" },
+        },
+      },
+      AdminUser: {
+        type: "object",
+        properties: {
+          id: { type: "integer" },
+          name: { type: "string" },
+          email: { type: "string" },
+          role: { type: "string", enum: ["user", "admin"] },
+          blocked: { type: "boolean" },
+          aiConsent: { type: "boolean" },
+          createdAt: { type: "string", format: "date-time" },
+          transactionsCount: { type: "integer", description: "Только количество, без сумм" },
+        },
+      },
+      Merchant: {
+        type: "object",
+        properties: { key: { type: "string", example: "coffee boom" }, category: { type: "string", example: "food" } },
+      },
+      ChatInput: {
+        type: "object",
+        required: ["messages"],
+        properties: {
+          messages: {
+            type: "array",
+            maxItems: 20,
+            items: {
+              type: "object",
+              required: ["role", "content"],
+              properties: {
+                role: { type: "string", enum: ["user", "assistant"] },
+                content: { type: "string", maxLength: 2000, example: "Сколько я потратил на еду в этом месяце?" },
+              },
+            },
+          },
+          lang: { type: "string", enum: ["ru", "en"] },
+        },
+      },
+      ChatReply: {
+        type: "object",
+        properties: {
+          reply: { type: "string", example: "В декабре на кафе и доставку ушло 48 300 ₸ — это 22% всех трат." },
+          tools: { type: "array", items: { type: "string" }, example: ["spending_by_category"] },
         },
       },
     },
@@ -293,6 +339,149 @@ module.exports = {
           { name: "ai", in: "query", schema: { type: "string", enum: ["0", "1"] }, description: "0 — без запроса к AI" },
         ],
         responses: { 200: ok("OK", ref("Insights")), 401: errors[401] },
+      },
+    },
+    "/admin/stats": {
+      get: {
+        tags: ["Admin"],
+        summary: "Общая статистика сервиса (только агрегаты)",
+        responses: { 200: ok("OK", { type: "object" }), 401: errors[401], 403: err("Недостаточно прав") },
+      },
+    },
+    "/admin/users": {
+      get: {
+        tags: ["Admin"],
+        summary: "Пользователи: поиск, фильтр, сортировка, страницы",
+        parameters: [
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "role", in: "query", schema: { type: "string", enum: ["user", "admin"] } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["active", "blocked"] } },
+          { name: "sort", in: "query", schema: { type: "string", enum: ["created", "name", "email"] } },
+          { name: "order", in: "query", schema: { type: "string", enum: ["asc", "desc"] } },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
+        ],
+        responses: {
+          200: ok("OK", { type: "object", properties: { items: { type: "array", items: ref("AdminUser") }, total: { type: "integer" }, page: { type: "integer" }, limit: { type: "integer" } } }),
+          400: errors[400],
+          401: errors[401],
+          403: err("Недостаточно прав"),
+        },
+      },
+    },
+    "/admin/users/{id}": {
+      patch: {
+        tags: ["Admin"],
+        summary: "Сменить роль или заблокировать",
+        parameters: [idParam],
+        requestBody: { required: true, content: json({ type: "object", properties: { role: { type: "string", enum: ["user", "admin"] }, blocked: { type: "boolean" } } }) },
+        responses: { 200: ok("OK", ref("AdminUser")), 400: errors[400], 403: err("Недостаточно прав"), 404: err("Не найден"), 409: err("Нельзя убрать последнего администратора") },
+      },
+      delete: {
+        tags: ["Admin"],
+        summary: "Удалить пользователя вместе с его данными",
+        parameters: [idParam],
+        responses: { 204: { description: "Удалён" }, 400: errors[400], 403: err("Недостаточно прав"), 404: err("Не найден") },
+      },
+    },
+    "/admin/merchants": {
+      get: {
+        tags: ["Admin"],
+        summary: "Общий словарь «магазин → категория»",
+        parameters: [
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "category", in: "query", schema: { type: "string" } },
+          { name: "page", in: "query", schema: { type: "integer" } },
+          { name: "limit", in: "query", schema: { type: "integer" } },
+        ],
+        responses: { 200: ok("OK", { type: "object", properties: { items: { type: "array", items: ref("Merchant") }, total: { type: "integer" } } }), 403: err("Недостаточно прав") },
+      },
+      post: {
+        tags: ["Admin"],
+        summary: "Добавить магазин в словарь",
+        requestBody: { required: true, content: json(ref("Merchant")) },
+        responses: { 201: ok("Создано", ref("Merchant")), 400: errors[400], 403: err("Недостаточно прав") },
+      },
+    },
+    "/admin/merchants/{key}": {
+      put: {
+        tags: ["Admin"],
+        summary: "Изменить категорию магазина",
+        parameters: [{ name: "key", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: { required: true, content: json({ type: "object", properties: { category: { type: "string" } } }) },
+        responses: { 200: ok("OK", ref("Merchant")), 400: errors[400], 403: err("Недостаточно прав"), 404: err("Не найден") },
+      },
+      delete: {
+        tags: ["Admin"],
+        summary: "Удалить магазин из словаря",
+        parameters: [{ name: "key", in: "path", required: true, schema: { type: "string" } }],
+        responses: { 204: { description: "Удалён" }, 403: err("Недостаточно прав"), 404: err("Не найден") },
+      },
+    },
+    "/assistant/chat": {
+      post: {
+        tags: ["Assistant"],
+        summary: "Вопрос AI-помощнику",
+        description:
+          "AI-агент на Claude отвечает по данным пользователя. Сам вызывает инструменты: итоги за период, траты по категориям, топ магазинов, поиск операций, итоги по месяцам, прогноз и цель. Нужны ANTHROPIC_API_KEY на сервере и согласие пользователя на AI.",
+        requestBody: { required: true, content: json(ref("ChatInput")) },
+        responses: {
+          200: ok("Ответ помощника", ref("ChatReply")),
+          400: errors[400],
+          401: errors[401],
+          403: err("AI выключен в настройках пользователя"),
+          429: errors[429],
+          502: err("AI временно недоступен"),
+          503: err("На сервере нет ключа AI"),
+        },
+      },
+    },
+    "/assistant/deals": {
+      post: {
+        tags: ["Assistant"],
+        summary: "Где сэкономить: скидки по привычкам пользователя",
+        description:
+          "Сервер считает привычки (любимые места, категории, средний чек) и остаток бюджета, а Claude ищет в интернете актуальные акции в Алматы и возвращает до 3 советов со ссылками на источники. Ссылки, которых не было в результатах поиска, отбрасываются. Результат кешируется на 6 часов, не больше 8 поисков в день.",
+        requestBody: {
+          content: json({
+            type: "object",
+            properties: {
+              lat: { type: "number", example: 43.24 },
+              lon: { type: "number", example: 76.92 },
+              lang: { type: "string", enum: ["ru", "en"] },
+              refresh: { type: "boolean" },
+            },
+          }),
+        },
+        responses: {
+          200: ok("Советы", {
+            type: "object",
+            properties: {
+              summary: { type: "string", nullable: true },
+              tips: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    place: { type: "string", example: "Magnum" },
+                    title: { type: "string", example: "−20% на готовую еду по вечерам" },
+                    text: { type: "string" },
+                    saving: { type: "integer", nullable: true, example: 6000 },
+                    url: { type: "string", nullable: true },
+                  },
+                },
+              },
+              web: { type: "boolean" },
+              cached: { type: "boolean" },
+            },
+          }),
+          401: errors[401],
+          403: err("AI выключен в настройках пользователя"),
+          422: err("Нет расходов для анализа"),
+          429: errors[429],
+          502: err("AI временно недоступен"),
+          503: err("На сервере нет ключа AI"),
+        },
       },
     },
   },

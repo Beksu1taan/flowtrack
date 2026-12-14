@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { getMe } from "../services/api";
 
 const AuthContext = createContext();
 
@@ -32,6 +33,25 @@ export function AuthProvider({ children }) {
     } catch {}
     setUser(null);
   }, []);
+
+  const loggedIn = Boolean(user);
+  useEffect(() => {
+    if (!loggedIn) return;
+    let alive = true;
+    getMe()
+      .then((me) => {
+        if (!alive || !me) return;
+        const fresh = { id: me.id, name: me.name, email: me.email, role: me.role, aiConsent: me.aiConsent };
+        try {
+          localStorage.setItem("user", JSON.stringify(fresh));
+        } catch {}
+        setUser(fresh);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [loggedIn]);
 
   useEffect(() => {
     window.addEventListener("auth:expired", logout);
